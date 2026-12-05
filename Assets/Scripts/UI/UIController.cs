@@ -100,17 +100,16 @@ public class UIController : MonoBehaviour
 
     private void RequestRewardedAds()
     {
-        // Gerçek ID'leri yayınlandığında aktif hale getir:
-        // LoadRewardedAd(adIds?.spear, ad => rewardedAdSpear = ad);
-        // LoadRewardedAd(adIds?.arrow, ad => rewardedAdArrow = ad);
-        // LoadRewardedAd(adIds?.coin, ad => rewardedAdCoin = ad);
-        // LoadRewardedAd(adIds?.health, ad => rewardedAdHealth = ad);
+         LoadRewardedAd(adIds?.spear, ad => rewardedAdSpear = ad);
+         LoadRewardedAd(adIds?.arrow, ad => rewardedAdArrow = ad);
+         LoadRewardedAd(adIds?.coin, ad => rewardedAdCoin = ad);
+         LoadRewardedAd(adIds?.health, ad => rewardedAdHealth = ad);
 
         // Test ID'ler aktif:
-        LoadRewardedAd(testId, ad => rewardedAdSpear = ad);
-        LoadRewardedAd(testId, ad => rewardedAdArrow = ad);
-        LoadRewardedAd(testId, ad => rewardedAdCoin = ad);
-        LoadRewardedAd(testId, ad => rewardedAdHealth = ad);
+        //LoadRewardedAd(testId, ad => rewardedAdSpear = ad);
+        //LoadRewardedAd(testId, ad => rewardedAdArrow = ad);
+        //LoadRewardedAd(testId, ad => rewardedAdCoin = ad);
+        //LoadRewardedAd(testId, ad => rewardedAdHealth = ad);
     }
 
     private void LoadRewardedAd(string adUnitId, Action<RewardedAd> callback)

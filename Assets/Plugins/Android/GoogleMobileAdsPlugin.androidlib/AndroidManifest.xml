@@ -6,6 +6,6 @@
     <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-3941344385400413~8093132498" />
     <meta-data android:name="com.google.android.gms.ads.flag.OPTIMIZE_INITIALIZATION" android:value="true" />
     <meta-data android:name="com.google.android.gms.ads.flag.OPTIMIZE_AD_LOADING" android:value="true" />
-    <meta-data android:name="com.google.unity.ads.UNITY_VERSION" android:value="6000.0.45f1" />
+    <meta-data android:name="com.google.unity.ads.UNITY_VERSION" android:value="6000.2.7f2" />
   </application>
 </manifest>
