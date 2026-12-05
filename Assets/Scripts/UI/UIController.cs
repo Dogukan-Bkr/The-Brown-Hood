@@ -5,6 +5,8 @@ using UnityEngine.UI;
 using System;
 using UnityEngine.SceneManagement;
 using System.Linq;
+using System.Collections.Generic;
+using UnityEngine.Events;
 
 public class UIController : MonoBehaviour
 {
@@ -33,6 +35,8 @@ public class UIController : MonoBehaviour
     public Button buyHealthButton;
     public Button adHealthButton;
 
+    private readonly List<(UnityEvent click, UnityAction action)> runtimeButtonListeners = new();
+
     private RewardedAd rewardedAdSpear;
     private RewardedAd rewardedAdArrow;
     private RewardedAd rewardedAdCoin;
@@ -48,6 +52,19 @@ public class UIController : MonoBehaviour
 
     private void Start()
     {
+        AssignButtonListeners();
+        try
+        {
+            InitializeAds();
+        }
+        catch (Exception error)
+        {
+            Debug.LogError($"AdMob initialization failed ({error.GetType().Name}).");
+        }
+    }
+
+    private void InitializeAds()
+    {
         ConfigData config = ConfigLoader.LoadConfig();
 
         if (config == null || config.admob == null)
@@ -62,7 +79,12 @@ public class UIController : MonoBehaviour
         MobileAds.Initialize(initStatus =>
         {
             Debug.Log("AdMob SDK initialized.");
-            var adapterStatusMap = initStatus.getAdapterStatusMap();
+            var adapterStatusMap = initStatus?.getAdapterStatusMap();
+            if (adapterStatusMap == null)
+            {
+                Debug.LogError("AdMob SDK returned no initialization status.");
+                return;
+            }
             foreach (var adapter in adapterStatusMap)
             {
                 Debug.Log($"Adapter: {adapter.Key}, Status: {adapter.Value.InitializationState}");
@@ -78,24 +100,55 @@ public class UIController : MonoBehaviour
             }
         });
 
-        AssignButtonListeners();
         RequestRewardedAds();
     }
 
     private void AssignButtonListeners()
     {
-        buySpearButton?.onClick.AddListener(BuySpear);
-        buyArrowButton?.onClick.AddListener(BuyArrow);
-        exchangeSpearForCoinButton?.onClick.AddListener(ExchangeSpearForCoin);
+        RemoveRuntimeButtonListeners();
 
-        adSpearButton?.onClick.AddListener(GetSpearByAd);
-        adArrowButton?.onClick.AddListener(GetArrowByAd);
-        adCoinButton?.onClick.AddListener(GetCoinByAd);
+        BindButton(buySpearButton, BuySpear);
+        BindButton(buyArrowButton, BuyArrow);
+        BindButton(exchangeSpearForCoinButton, ExchangeSpearForCoin);
 
-        closeButtonBlackSmith?.onClick.AddListener(CloseBlacksmithPanel);
-        closeButtonTent?.onClick.AddListener(CloseTentPanel);
-        buyHealthButton?.onClick.AddListener(BuyHealth);
-        adHealthButton?.onClick.AddListener(GetHealthByAd);
+        BindButton(adSpearButton, GetSpearByAd);
+        BindButton(adArrowButton, GetArrowByAd);
+        BindButton(adCoinButton, GetCoinByAd);
+
+        BindButton(closeButtonBlackSmith, CloseBlacksmithPanel);
+        BindButton(closeButtonTent, CloseTentPanel);
+        BindButton(buyHealthButton, BuyHealth);
+        BindButton(adHealthButton, GetHealthByAd);
+    }
+
+    private void BindButton(Button button, UnityAction action)
+    {
+        if (button == null) return;
+
+        var click = button.onClick;
+        for (int i = 0; i < click.GetPersistentEventCount(); i++)
+        {
+            if (click.GetPersistentTarget(i) == this &&
+                click.GetPersistentMethodName(i) == action.Method.Name &&
+                click.GetPersistentListenerState(i) != UnityEventCallState.Off)
+                return;
+        }
+
+        click.AddListener(action);
+        runtimeButtonListeners.Add((click, action));
+    }
+
+    private void RemoveRuntimeButtonListeners()
+    {
+        foreach (var binding in runtimeButtonListeners)
+            binding.click.RemoveListener(binding.action);
+
+        runtimeButtonListeners.Clear();
+    }
+
+    private void OnDestroy()
+    {
+        RemoveRuntimeButtonListeners();
     }
 
     private void RequestRewardedAds()

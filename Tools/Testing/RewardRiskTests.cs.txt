@@ -38,6 +38,8 @@ public sealed class RewardRiskTests : RiskFixture
             Assert.That(Resources.Load<TextAsset>("config"), Is.Null);
             LogAssert.Expect(LogType.Error, new Regex("^AdMob konfig"));
         }
+        if (scenario == "init-throws")
+            LogAssert.Expect(LogType.Error, "AdMob initialization failed (InvalidOperationException).");
         if (scenario == "unavailable")
             LogAssert.Expect(LogType.Error, "AdMob SDK initialization failed for some adapters.");
         if (scenario == "unavailable" || scenario == "init-pending")
@@ -56,11 +58,10 @@ public sealed class RewardRiskTests : RiskFixture
     [Category("Expected")]
     public void ShopWorksWithoutAdvertising(string scenario)
     {
-        if (scenario == "init-throws")
-            Assert.Throws<InvalidOperationException>(() => StartUi(scenario));
-        else StartUi(scenario);
+        Assert.DoesNotThrow(() => StartUi(scenario));
         Click(buy).Invoke();
         Assert.That(Coins, Is.EqualTo(30), "One purchase from 60 coins must spend 30.");
+        Assert.That(Read<int>(manager, "spearCount"), Is.EqualTo(2));
     }
 
     [Test, Category("Current")]
@@ -79,6 +80,77 @@ public sealed class RewardRiskTests : RiskFixture
         StartUi("ready");
         Click(buy).Invoke();
         Assert.That(Coins, Is.EqualTo(30), "One purchase from 60 coins.");
+        Assert.That(Read<int>(manager, "spearCount"), Is.EqualTo(2));
+    }
+
+    [TestCase("runtime"), TestCase("inspector"), TestCase("disabled"), Category("Expected")]
+    public void RebindingKeepsOnePurchaseAndUnrelatedListeners(string binding)
+    {
+        if (binding != "runtime")
+        {
+            PersistentBuy();
+            if (binding == "disabled") Click(buy).SetPersistentListenerState(0, UnityEventCallState.Off);
+        }
+        var marker = NewObject("Other listener");
+        UnityEventTools.AddBoolPersistentListener(Click(buy), marker.SetActive, true);
+        int otherClicks = 0;
+        Click(buy).AddListener(() => otherClicks++);
+
+        Call(ui, "AssignButtonListeners");
+        Call(ui, "AssignButtonListeners");
+        Click(buy).Invoke();
+
+        Assert.That(Coins, Is.EqualTo(30));
+        Assert.That(Read<int>(manager, "spearCount"), Is.EqualTo(2));
+        Assert.That(marker.activeSelf, Is.True);
+        Assert.That(otherClicks, Is.EqualTo(1));
+    }
+
+    [Test, Category("Expected")]
+    public void InitFailureLeavesPanelCloseAndUnavailableRewardUsable()
+    {
+        var movement = Game("PlayerMovementController");
+        SetSingleton("PlayerMovementController", movement);
+        var body = movement.gameObject.AddComponent<Rigidbody2D>();
+        Put(movement, "rb", body);
+        var inactiveSkin = NewObject("Inactive skin");
+        foreach (var field in new[] { "normalPlayer", "swordPlayer", "spearPlayer", "bowPlayer" })
+            Put(movement, field, inactiveSkin);
+        var panel = NewObject("Smith panel");
+        var close = Widget("Button");
+        Put(ui, "blacksmithPanel", panel);
+        Put(ui, "closeButtonBlackSmith", close);
+        panel.SetActive(true);
+
+        StartUi("init-throws");
+        Click(close).Invoke();
+        Assert.That(panel.activeSelf, Is.False);
+        Assert.That(body.gravityScale, Is.EqualTo(3f));
+        Assert.That(Count("Loads"), Is.Zero);
+        LogAssert.Expect(LogType.Error, "Rewarded ad not ready.");
+        Click(adButton).Invoke();
+        Assert.That(Coins, Is.EqualTo(60));
+        Assert.That(Count("Shows"), Is.Zero);
+    }
+
+    [Test, Category("Expected")]
+    public void RebindingReleasesPreviousButtonAndDestroyRemovesOnlyOwnedListener()
+    {
+        var original = buy;
+        var replacement = Widget("Button");
+        int otherClicks = 0;
+        Click(replacement).AddListener(() => otherClicks++);
+        Call(ui, "AssignButtonListeners");
+        Put(ui, "buySpearButton", replacement);
+        Call(ui, "AssignButtonListeners");
+        Click(original).Invoke();
+        Assert.That(Coins, Is.EqualTo(60));
+
+        ui.gameObject.SetActive(true);
+        UnityEngine.Object.DestroyImmediate(ui.gameObject);
+        Click(replacement).Invoke();
+        Assert.That(Coins, Is.EqualTo(60));
+        Assert.That(otherClicks, Is.EqualTo(1));
     }
 
     [Test, Category("Expected")]

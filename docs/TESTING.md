@@ -43,3 +43,9 @@ The lightweight fixture project deliberately omits production scenes and platfor
 
 Record build result, exit code, cold-process elapsed time and, when available, Unity BuildReport duration and output bytes. Distinguish an imported project or intermediate IL2CPP/Gradle output from a usable player. Inspect the final merged manifest and verify the APK with Android build-tools when an APK exists. Follow the [regression checklist](REGRESSION_CHECKLIST.md) for device and browser coverage.
 
+## Phase 4.1 shop regression results
+
+At checkpoint `02a3d66`, the five selected A1/A2 Play Mode cases produced two passes and three failures. After the fix all five passed. The full offline run recorded 28/28 Edit Mode passes and 30/42 Play Mode passes, with zero skips. Of the original 65 cases, 53 passed and the same 12 out-of-scope expectations remained red. All 31 original regressions passed. Five additional Play Mode cases passed, bringing the total to 58/70.
+
+The initialization-exception case now expects the startup call to return and log a sanitized error. It still requires one click to take the balance from 60 to 30 and now also checks for exactly two spears. Rebinding is tested with runtime, enabled Inspector and disabled Inspector actions. Other cases exercise unrelated listeners, panel closing during an ad outage, a replaced button and controller destruction. The complete Play Mode runner exits with code 2 while the twelve known expectations fail. See [Known issues](KNOWN_ISSUES.md).
+

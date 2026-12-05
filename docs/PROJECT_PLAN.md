@@ -12,4 +12,6 @@ Phase 3.6/3.7 records build evidence and prepares a checkpoint. The work below r
 | 6 / Phase 5 | Connect host pause/audio and visibility with player mute. Use Bridge-only ads, natural interstitial breaks and optional rewarded ads with single settlement. Add keyboard/mouse and touch controls by device type. | Test blocked/failed ads, overlapping pause reasons and focus. Verify no Android ad requests or direct browser persistence in Web. |
 | 7 / Phase 5 gate | Enable Unity decompression fallback, check archive layout and measure cold load, peak memory and gameplay FPS. Test desktop/mobile browsers. | Meet mandatory Playgama limits and document measured gaps against performance recommendations. Review before any upload or publishing action. |
 
+Phase 4.1 completed the A1/A2 portion of step 1. The offline suite verified shop and panel startup without a working ad provider and single execution for existing Canvas actions. The remaining provider, presentation and reward work requires separate approval. Platform builds are scheduled for Phase 4.9.
+
 The platform review and official requirement links are in [Baseline report](BASELINE_REPORT.md). The individual issue owners, evidence and status are in [Known issues](KNOWN_ISSUES.md).
