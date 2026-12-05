@@ -1,0 +1,269 @@
+using System;
+using System.Collections;
+using System.Reflection;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+public sealed class GameplayRiskTests : RiskFixture
+{
+    private Component movement, health;
+    private Rigidbody2D body;
+    private readonly string[] weaponTypes = { "SwordController", "SpearController", "BowController" };
+    private object[] originalWeapons;
+    private static readonly Vector3 CombatPoint = new Vector3(80, 15, 0);
+    private Scene effectScene, originalScene;
+
+    [SetUp]
+    public void Player()
+    {
+        originalWeapons = new object[weaponTypes.Length];
+        for (int i = 0; i < weaponTypes.Length; i++)
+            originalWeapons[i] = GameType(weaponTypes[i]).GetField("instance").GetValue(null);
+        var player = NewObject("Risk player");
+        body = player.AddComponent<Rigidbody2D>();
+        body.gravityScale = 0;
+        movement = Game("PlayerMovementController", player);
+        ((Behaviour)movement).enabled = false;
+        foreach (var name in new[] { "normalPlayer", "swordPlayer", "spearPlayer", "bowPlayer" })
+            Put(movement, name, NewObject(name));
+        Put(movement, "jumpButton", Widget("Button"));
+        player.SetActive(true);
+        health = Game("PlayerHealthController", player);
+        ((Behaviour)health).enabled = false;
+        Put(health, "currentHP", 8);
+        Put(health, "maxHP", 100);
+        SetSingleton("PlayerHealthController", health);
+        SetSingleton("PlayerMovementController", movement);
+    }
+
+    [TearDown]
+    public void RestoreWeapons()
+    {
+        for (int i = 0; i < weaponTypes.Length; i++)
+            GameType(weaponTypes[i]).GetField("instance").SetValue(null, originalWeapons[i]);
+    }
+    [UnityTearDown]
+    public IEnumerator ReleaseEffectScene()
+    {
+        if (effectScene.IsValid() && effectScene.isLoaded)
+        {
+            SceneManager.SetActiveScene(originalScene);
+            yield return SceneManager.UnloadSceneAsync(effectScene);
+        }
+    }
+
+    private Component Weapon(string name)
+    {
+        var go = NewObject(name);
+        var weapon = Game(name + "Controller", go);
+        ((Behaviour)weapon).enabled = false;
+        var point = NewObject("Attack point");
+        point.transform.position = CombatPoint;
+        Put(weapon, "attackPoint", point);
+        Put(weapon, name == "Sword" ? "swordAnim" : "spearAnim", go.AddComponent<Animator>());
+        Put(weapon, "damage", 20);
+        go.SetActive(true);
+        SetSingleton(name + "Controller", weapon);
+        return weapon;
+    }
+
+    private Component Enemy(string name, int colliders)
+    {
+        var go = NewObject(name);
+        go.transform.position = CombatPoint;
+        go.tag = name == "Spider" ? "EnemySpider" : name;
+        for (var i = 0; i < colliders; i++) go.AddComponent<BoxCollider2D>();
+        var enemy = Game(name + "Controller", go);
+        ((Behaviour)enemy).enabled = false;
+        if (name == "Spider") Put(enemy, "positions", Array.Empty<Transform>());
+        Put(enemy, "healthSlider", Widget("Slider"));
+        Put(enemy, "hitEffect", NewObject("Inert hit effect"));
+        Put(enemy, "currentHealth", 100);
+        go.SetActive(true);
+        Physics2D.SyncTransforms();
+        return enemy;
+    }
+
+    private void Swing(Component weapon, string name)
+    {
+        Call(weapon, "OnAttackButtonPressed");
+        Call(weapon, name + "Attack");
+    }
+
+    [TestCase("Sword", 1), TestCase("Sword", 2), TestCase("Spear", 1), TestCase("Spear", 2), Category("Expected")]
+    public void OneSwingDamagesOneEnemyOnce(string name, int colliderCount)
+    {
+        var enemy = Enemy("Spider", colliderCount);
+        var weapon = Weapon(name);
+        Swing(weapon, name);
+        Assert.That(Read<int>(enemy, "currentHealth"), Is.EqualTo(80));
+    }
+
+    [Test, Category("Current")]
+    public void SwordSecondComboStepIsASeparateSwing()
+    {
+        var enemy = Enemy("Spider", 1);
+        var sword = Weapon("Sword");
+        Swing(sword, "Sword");
+        Assert.That(Read<int>(sword, "comboCounter"), Is.EqualTo(1));
+        Call(sword, "SwordAttack");
+        Assert.That(Read<int>(enemy, "currentHealth"), Is.EqualTo(80));
+        // Finish the real cooldown coroutine deterministically, in the combo window.
+        var cooldown = (IEnumerator)Call(sword, "ResetAttackState");
+        cooldown.MoveNext();
+        cooldown.MoveNext();
+        Swing(sword, "Sword");
+        Assert.That(Read<int>(sword, "comboCounter"), Is.EqualTo(2));
+        Assert.That(Read<int>(enemy, "currentHealth"), Is.EqualTo(60));
+    }
+
+    [UnityTest, Category("Expected")]
+    public IEnumerator BatOverlapAndTriggerForOneSwingShouldNotStack()
+    {
+        originalScene = SceneManager.GetActiveScene();
+        effectScene = SceneManager.CreateScene("TransientCombatEffects");
+        SceneManager.SetActiveScene(effectScene);
+        var bat = Enemy("Bat", 1);
+        var sword = Weapon("Sword");
+        Swing(sword, "Sword");
+        Assert.That(Read<int>(bat, "currentHealth"), Is.EqualTo(80));
+        var hitbox = NewObject("Synthetic sword trigger");
+        hitbox.tag = "SwordDamageBox";
+        hitbox.transform.position = CombatPoint;
+        hitbox.AddComponent<BoxCollider2D>().isTrigger = true;
+        hitbox.AddComponent<Rigidbody2D>().gravityScale = 0;
+        hitbox.SetActive(true);
+        Physics2D.SyncTransforms();
+        yield return new WaitForFixedUpdate();
+        yield return new WaitForFixedUpdate();
+        Assert.That(Read<int>(bat, "currentHealth"), Is.EqualTo(80));
+    }
+
+    [TestCase("ArrowController", 8), TestCase("SpearProjectile", 5), Category("Expected")]
+    public void ProjectileIgnoresSecondTriggerDelivery(string name, int expectedDamage)
+    {
+        var enemy = Enemy("Spider", 2);
+        SetSingleton("BowController", Game("BowController"));
+        var go = NewObject(name);
+        var projectile = Game(name, go);
+        go.AddComponent<Rigidbody2D>();
+        go.AddComponent<BoxCollider2D>();
+        go.SetActive(true);
+        var colliders = enemy.GetComponents<BoxCollider2D>();
+        Call(projectile, "OnTriggerEnter2D", colliders[0]);
+        Call(projectile, "OnTriggerEnter2D", colliders[1]);
+        Assert.That(Read<int>(enemy, "currentHealth"), Is.EqualTo(100 - expectedDamage));
+        Assert.That(Read<bool>(projectile, "hasHit"), Is.True);
+    }
+
+    private void Checkpoint(Vector3 position)
+    {
+        var checkpoint = Game("CheckPointController");
+        checkpoint.transform.position = position;
+        Put(checkpoint, "checkPointRenderer", checkpoint.gameObject.AddComponent<SpriteRenderer>());
+        movement.gameObject.tag = "Player";
+        Call(checkpoint, "OnTriggerEnter2D", movement.gameObject.AddComponent<BoxCollider2D>());
+    }
+
+    [Test, Category("Current")]
+    public void TwoLethalHitsRespawnImmediatelyAtStoredHalfHealth()
+    {
+        var spot = new Vector3(3, 4, 0);
+        Checkpoint(spot);
+        for (var i = 0; i < 2; i++)
+        {
+            movement.transform.position = Vector3.right;
+            Call(health, "TakeDamage", 10);
+            Assert.That(health.transform.position, Is.EqualTo(spot));
+            Assert.That(Read<int>(health, "currentHP"), Is.EqualTo(4));
+        }
+    }
+
+    [Test, Category("Expected")]
+    public void CheckpointAtOriginIsRestored()
+    {
+        Put(manager, "startPosition", Vector3.right);
+        Put(manager, "startHP", 100);
+        Checkpoint(Vector3.zero);
+        Call(health, "TakeDamage", 10);
+        Assert.That(health.transform.position, Is.EqualTo(Vector3.zero));
+        Assert.That(Read<int>(health, "currentHP"), Is.EqualTo(4));
+    }
+
+    [Test, Category("Expected")]
+    public void RespawnClearsDeadFlag()
+    {
+        Checkpoint(Vector3.up);
+        Call(health, "TakeDamage", 10);
+        Assert.That(Read<int>(health, "currentHP"), Is.EqualTo(4));
+        Assert.That(Read<bool>(movement, "isDead"), Is.False);
+    }
+
+    [UnityTest, Category("Expected")]
+    public IEnumerator DeathEffectAppearsAtLethalHitPosition()
+    {
+        originalScene = SceneManager.GetActiveScene();
+        effectScene = SceneManager.CreateScene("TransientDeathEffects");
+        SceneManager.SetActiveScene(effectScene);
+        var effect = NewObject("PositionProbe");
+        Put(movement, "deathEffect", effect);
+        Checkpoint(Vector3.up * 4f);
+        var hit = Vector3.right * 3f;
+        movement.transform.position = hit;
+        Call(health, "TakeDamage", 10);
+        yield return new WaitForSeconds(.6f);
+        var clone = Array.Find(effectScene.GetRootGameObjects(), go => go.name == "PositionProbe(Clone)");
+        Assert.That(clone, Is.Not.Null);
+        Assert.That(clone.transform.position, Is.EqualTo(hit));
+    }
+
+    [Test, Category("Current")]
+    public void DeadFlagDoesNotGateMovementOrArmedAttack()
+    {
+        var enemy = Enemy("Spider", 1);
+        var sword = Weapon("Sword");
+        Checkpoint(Vector3.up);
+        Call(health, "TakeDamage", 10);
+        Assert.That(Read<bool>(movement, "isDead"), Is.True);
+        Call(movement, "MoveRight");
+        Call(movement, "Move");
+        Assert.That(body.linearVelocity.x, Is.GreaterThan(0f));
+        var field = movement.GetType().GetField("currentWeapon");
+        field.SetValue(movement, Enum.Parse(field.FieldType, "Sword"));
+        Call(sword, "OnAttackButtonPressed");
+        Call(movement, "HandleWeaponAttack");
+        Assert.That(Read<int>(enemy, "currentHealth"), Is.EqualTo(80));
+    }
+
+    [TestCase(true), TestCase(false), Category("Expected")]
+    public void SecondJumpInputUsesDoubleJumpForce(bool groundedAtFirstPress)
+    {
+        var audio = Game("AudioManager");
+        ((Behaviour)audio).enabled = false;
+        var source = movement.gameObject.AddComponent<AudioSource>();
+        Put(audio, "audioSources", new[] { source });
+        SetSingleton("AudioManager", audio);
+        Put(movement, "isGrounded", groundedAtFirstPress);
+        Put(movement, "lowJumpMultiplier", 1f);
+        Call(movement, "SetJumpButtonState", true);
+        Call(movement, "Jump");
+        Assert.That(body.linearVelocity.y, Is.EqualTo(9f).Within(.01f));
+        Put(movement, "isGrounded", false);
+        body.linearVelocity = Vector2.up * 2f; // Ascending later in the jump, before the second press.
+        Call(movement, "SetJumpButtonState", true);
+        Call(movement, "Jump");
+        Assert.That(body.linearVelocity.y, Is.EqualTo(12f).Within(.01f),
+            "Second press; stored count = " + Read<int>(movement, "jumpCount"));
+    }
+
+    [TestCase("Level1", 0, 0, 0), TestCase("Level2", 30, 15, 4), TestCase("Level3", 50, 20, 6), Category("Current")]
+    public void SceneResourceAssignmentOverwritesEarnedInventory(string level, int coins, int arrows, int spears)
+    {
+        Put(manager, "coinCount", 99); Put(manager, "arrowCount", 94); Put(manager, "spearCount", 92);
+        Call(manager, "SetStartResources", level);
+        Assert.That(new[] { Read<int>(manager, "coinCount"), Read<int>(manager, "arrowCount"), Read<int>(manager, "spearCount") },
+            Is.EqualTo(new[] { coins, arrows, spears }));
+    }
+}

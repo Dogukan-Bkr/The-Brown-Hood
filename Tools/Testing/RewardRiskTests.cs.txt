@@ -1,0 +1,186 @@
+#if UNITY_EDITOR
+using System;
+using System.Collections;
+using System.Text.RegularExpressions;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.Events;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEditor.Events;
+
+public sealed class RewardRiskTests : RiskFixture
+{
+    private Component buy, adButton;
+    private Type Boundary => GameType("OfflineAds");
+    private int Count(string name) => (int)Boundary.GetField(name).GetValue(null);
+    private object CoinAd => Read<object>(ui, "rewardedAdCoin");
+    private int Coins => Read<int>(manager, "coinCount");
+
+    [SetUp]
+    public void Buttons()
+    {
+        Boundary.GetMethod("Reset").Invoke(null, null);
+        buy = Widget("Button");
+        adButton = Widget("Button");
+        Put(ui, "buySpearButton", buy);
+        Put(ui, "adCoinButton", adButton);
+        Put(manager, "coinCount", 60);
+    }
+    [TearDown]
+    public void ResetOfflineProvider() => Boundary.GetMethod("Reset").Invoke(null, null);
+
+    private void StartUi(string scenario)
+    {
+        Boundary.GetField("Scenario").SetValue(null, scenario);
+        if (scenario == "missing")
+        {
+            Assert.That(Resources.Load<TextAsset>("config"), Is.Null);
+            LogAssert.Expect(LogType.Error, new Regex("^AdMob konfig"));
+        }
+        if (scenario == "unavailable")
+            LogAssert.Expect(LogType.Error, "AdMob SDK initialization failed for some adapters.");
+        if (scenario == "unavailable" || scenario == "init-pending")
+        {
+            for (var i = 0; i < 4; i++) LogAssert.Expect(LogType.Error, "Ad Load Failed: Offline");
+        }
+        Call(ui, "Start");
+    }
+    private void PersistentBuy()
+    {
+        var listener = (UnityAction)Delegate.CreateDelegate(typeof(UnityAction), ui, "BuySpear");
+        UnityEventTools.AddPersistentListener(Click(buy), listener);
+    }
+
+    [TestCase("missing"), TestCase("unavailable"), TestCase("init-throws"), TestCase("init-pending")]
+    [Category("Expected")]
+    public void ShopWorksWithoutAdvertising(string scenario)
+    {
+        if (scenario == "init-throws")
+            Assert.Throws<InvalidOperationException>(() => StartUi(scenario));
+        else StartUi(scenario);
+        Click(buy).Invoke();
+        Assert.That(Coins, Is.EqualTo(30), "One purchase from 60 coins must spend 30.");
+    }
+
+    [Test, Category("Current")]
+    public void ExistingInspectorListenerStillWorksWithMissingConfig()
+    {
+        PersistentBuy();
+        StartUi("missing");
+        Click(buy).Invoke();
+        Assert.That(Coins, Is.EqualTo(30));
+    }
+
+    [Test, Category("Expected")]
+    public void InspectorAndRuntimeBindingChargeOncePerClick()
+    {
+        PersistentBuy();
+        StartUi("ready");
+        Click(buy).Invoke();
+        Assert.That(Coins, Is.EqualTo(30), "One purchase from 60 coins.");
+    }
+
+    [Test, Category("Expected")]
+    public void ConfirmationGrantsExactlyOneReward()
+    {
+        StartUi("ready");
+        Click(adButton).Invoke();
+        Assert.That(Coins, Is.EqualTo(60));
+        Call(CoinAd, "DeliverEarned");
+        Assert.That(Coins, Is.EqualTo(85));
+    }
+
+    [TestCase("Close"), TestCase("FailPresentation"), Category("Expected")]
+    public void UnconfirmedAdGrantsNothing(string outcome)
+    {
+        StartUi("ready");
+        Click(adButton).Invoke();
+        Call(CoinAd, outcome);
+        Assert.That(Coins, Is.EqualTo(60));
+        if (outcome == "Close") Assert.That(Count("Loads"), Is.EqualTo(5));
+    }
+
+    [Test, Category("Expected")]
+    public void NotReadyAdLeavesShopUsable()
+    {
+        StartUi("unavailable");
+        LogAssert.Expect(LogType.Error, "Rewarded ad not ready.");
+        Click(adButton).Invoke();
+        Assert.That(Coins, Is.EqualTo(60));
+        Click(buy).Invoke();
+        Assert.That(Coins, Is.EqualTo(30));
+    }
+
+    [Test, Category("Expected")]
+    public void SdkShowExceptionIsContained()
+    {
+        StartUi("show-throws");
+        Assert.DoesNotThrow(() => Click(adButton).Invoke());
+        Assert.That(Coins, Is.EqualTo(60));
+    }
+
+    [Test, Category("Current")]
+    public void EarnedAfterCloseStillGrantsOnlyOnConfirmation()
+    {
+        StartUi("ready");
+        Click(adButton).Invoke();
+        var shown = CoinAd;
+        Call(shown, "Close");
+        Assert.That(Coins, Is.EqualTo(60));
+        Call(shown, "DeliverEarned");
+        Assert.That(Coins, Is.EqualTo(85));
+    }
+
+    [Test, Category("Expected")]
+    public void PresentationFailureRequestsReplacementLikeClose()
+    {
+        StartUi("ready");
+        Click(adButton).Invoke();
+        Call(CoinAd, "FailPresentation");
+        Assert.That(Coins, Is.EqualTo(60));
+        Assert.That(Count("Loads"), Is.EqualTo(5), "Four initial slots plus one replacement request.");
+    }
+
+    [Test, Category("Expected")]
+    public void RepeatedClicksOnConsumedAdGrantOnce()
+    {
+        StartUi("ready");
+        Click(adButton).Invoke();
+        LogAssert.Expect(LogType.Error, "Rewarded ad not ready.");
+        Click(adButton).Invoke();
+        Assert.That(Count("Shows"), Is.EqualTo(1));
+        Call(CoinAd, "DeliverEarned");
+        Call(CoinAd, "DeliverEarned");
+        Assert.That(Coins, Is.EqualTo(85));
+    }
+
+    [Test, Category("Expected")]
+    public void DuplicateApplicationCallbackGrantsOnce()
+    {
+        StartUi("ready");
+        Click(adButton).Invoke();
+        Call(CoinAd, "DeliverSameCallbackTwice");
+        Assert.That(Coins, Is.EqualTo(85), "60 starting coins plus one 25-coin reward.");
+    }
+
+    [UnityTest, Category("Expected")]
+    public IEnumerator LateCallbackDoesNotMutateNextLevelBalance()
+    {
+        var oldScene = SceneManager.CreateScene("RetiredShopFixture");
+        SceneManager.MoveGameObjectToScene(ui.gameObject, oldScene);
+        StartUi("ready");
+        Click(adButton).Invoke();
+        var pending = CoinAd;
+        yield return SceneManager.UnloadSceneAsync(oldScene);
+        Assert.That(ui == null, Is.True);
+        Call(manager, "SetStartResources", "Level2");
+        Assert.That(Coins, Is.EqualTo(30));
+        Exception callbackError = null;
+        try { Call(pending, "DeliverEarned"); }
+        catch (Exception e) { callbackError = e; }
+        Assert.That(Coins, Is.EqualTo(30), "Old UI has been unloaded. Callback error: " + callbackError?.GetType().Name);
+        Assert.That(callbackError, Is.Null);
+    }
+}
+#endif

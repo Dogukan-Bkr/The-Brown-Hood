@@ -1,0 +1,6 @@
+{
+  "name": "BrownHood.PlayModeTests",
+  "references": ["BrownHood.TestSupport"],
+  "optionalUnityReferences": ["TestAssemblies"],
+  "autoReferenced": false
+}

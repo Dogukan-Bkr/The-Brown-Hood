@@ -1,0 +1,44 @@
+using System;
+using System.Reflection;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.Events;
+
+public abstract class RiskFixture : CharacterizationFixture
+{
+    protected Component manager, ui;
+    protected const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+    protected static Type GameType(string name) => Type.GetType(name + ", Assembly-CSharp", true);
+    protected Component Game(string name, GameObject owner = null) => (owner ?? NewObject(name)).AddComponent(GameType(name));
+    protected Component Widget(string name) => NewObject(name, true).AddComponent(Type.GetType("UnityEngine.UI." + name + ", UnityEngine.UI", true));
+    protected static UnityEvent Click(Component button) => (UnityEvent)button.GetType().GetProperty("onClick").GetValue(button);
+    protected static void Put(Component obj, string name, object value) => obj.GetType().GetField(name, Members).SetValue(obj, value);
+    protected static T Read<T>(Component obj, string name) => (T)obj.GetType().GetField(name, Members).GetValue(obj);
+    protected static object Call(object obj, string name, params object[] args)
+    {
+        try { return obj.GetType().GetMethod(name, Members).Invoke(obj, args); }
+        catch (TargetInvocationException e) when (e.InnerException != null)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e.InnerException).Throw();
+            throw;
+        }
+    }
+
+    [SetUp]
+    public void SetUpRisk()
+    {
+        Assert.That(Environment.GetEnvironmentVariable("TBH_TEST_ROOT"), Is.Not.Null.And.Not.Empty);
+        manager = Game("GameManager");
+        ui = Game("UIController");
+        SetSingleton("GameManager", manager);
+        SetSingleton("UIController", ui);
+        SetSingleton("AudioManager", null);
+        foreach (var field in new[] { "coinTxt", "spearTxt", "arrowTxt", "adStatusTxt" })
+        {
+            var label = NewLabel();
+            label.transform.SetParent(ui.transform, false);
+            Put(ui, field, label);
+        }
+        Put(ui, "healthSlider", Widget("Slider"));
+    }
+}

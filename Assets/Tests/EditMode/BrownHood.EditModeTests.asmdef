@@ -1,0 +1,7 @@
+{
+  "name": "BrownHood.EditModeTests",
+  "references": ["BrownHood.TestSupport"],
+  "includePlatforms": ["Editor"],
+  "optionalUnityReferences": ["TestAssemblies"],
+  "autoReferenced": false
+}

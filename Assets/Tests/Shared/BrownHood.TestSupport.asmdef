@@ -1,0 +1,6 @@
+{
+  "name": "BrownHood.TestSupport",
+  "references": ["Unity.TextMeshPro", "UnityEngine.UI"],
+  "optionalUnityReferences": ["TestAssemblies"],
+  "autoReferenced": false
+}

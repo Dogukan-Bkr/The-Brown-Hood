@@ -1,0 +1,93 @@
+using System;
+using System.Collections.Generic;
+using GoogleMobileAds.Api;
+
+// Compiled only by New-Sandbox.ps1. A test has to select a scenario before Start may use this boundary.
+public static class ConfigLoader
+{
+    public static ConfigData LoadConfig()
+    {
+        if (OfflineAds.Scenario == null) throw new InvalidOperationException("Unexpected ad config access.");
+        if (OfflineAds.Scenario == "missing") return null;
+        return new ConfigData { admob = new AdmobConfig { rewarded = new AdmobRewardedIDs {
+            coin = "fixture-coin", arrow = "fixture-arrow", spear = "fixture-spear", health = "fixture-health"
+        } } };
+    }
+}
+
+public static class OfflineAds
+{
+    public static string Scenario;
+    public static int Loads, Shows;
+    public static void Reset() { Scenario = null; Loads = 0; Shows = 0; }
+}
+
+namespace GoogleMobileAds.Api
+{
+    public enum AdapterState { NotReady, Ready }
+    public class AdapterStatus { public AdapterState InitializationState; }
+    public class InitializationStatus
+    {
+        public Dictionary<string, AdapterStatus> getAdapterStatusMap() => new Dictionary<string, AdapterStatus> {
+            { "fixture", new AdapterStatus { InitializationState = OfflineAds.Scenario == "unavailable" ? AdapterState.NotReady : AdapterState.Ready } }
+        };
+    }
+    public static class MobileAds
+    {
+        public static void Initialize(Action<InitializationStatus> callback)
+        {
+            if (OfflineAds.Scenario == null || OfflineAds.Scenario == "init-throws")
+                throw new InvalidOperationException("Fixture initialization exception.");
+            if (OfflineAds.Scenario == "init-pending") return;
+            callback(new InitializationStatus());
+        }
+    }
+    public class Reward { }
+    public class AdRequest { }
+    public class LoadAdError { public string GetMessage() => "Offline"; }
+    public class AdError { }
+    public class RewardedAd
+    {
+        public event Action OnAdFullScreenContentClosed;
+        public event Action<AdError> OnAdFullScreenContentFailed;
+        private bool ready = true;
+        private Action<Reward> earned;
+        public static void Load(string id, AdRequest request, Action<RewardedAd, LoadAdError> callback)
+        {
+            if (OfflineAds.Scenario == null || !id.StartsWith("fixture-", StringComparison.Ordinal))
+                throw new InvalidOperationException("Unexpected ad request.");
+            OfflineAds.Loads++;
+            if (OfflineAds.Scenario == "unavailable" || OfflineAds.Scenario == "init-pending")
+                callback(null, new LoadAdError());
+            else callback(new RewardedAd(), null);
+        }
+        public bool CanShowAd() => ready;
+        public void Show(Action<Reward> callback)
+        {
+            if (!CanShowAd()) return;
+            ready = false;
+            earned = callback;
+            OfflineAds.Shows++;
+            if (OfflineAds.Scenario == "show-throws") throw new InvalidOperationException("Fixture show exception.");
+        }
+        public void Close() => OnAdFullScreenContentClosed?.Invoke();
+        // The installed managed SDK clears the callback after (not before) a normal return.
+        public void DeliverEarned()
+        {
+            earned?.Invoke(new Reward());
+            earned = null;
+        }
+        // Fault injection at the application boundary, independent of that SDK protection.
+        public void DeliverSameCallbackTwice()
+        {
+            var captured = earned;
+            captured(new Reward());
+            captured(new Reward());
+        }
+        public void FailPresentation()
+        {
+            earned = null;
+            OnAdFullScreenContentFailed?.Invoke(new AdError());
+        }
+    }
+}
