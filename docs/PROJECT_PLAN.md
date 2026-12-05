@@ -1,0 +1,15 @@
+# Implementation plan after the platform baseline
+
+Phase 3.6/3.7 records build evidence and prepares a checkpoint. The work below requires separate approval. Preserve the Android identifier, signing, version code, SDK floor, scene GUIDs and 31 original passing tests throughout.
+
+| Order | Work and dependency | Release evidence |
+| --- | --- | --- |
+| 1 / Phase 4 | Reproduce baseline build blockers and isolate Android-only editor/build tooling. Keep AdMob intact on Android. Give ordinary buttons one owner before advertising starts (A1–A3, E2). | Both platform compilation paths pass with unchanged gameplay. No-ad shop works and a click spends once. Test Android against an offline provider. |
+| 2 / Phase 4 | Agree on wallet ownership across levels (E1), then introduce the smallest rewarded-provider boundary. Separate earned, close and failure, with one settlement per presentation (R1–R4). | Duplicate, late and cancelled callbacks have explicit outcomes. Supply a no-provider path. |
+| 3 / Phase 4 | Fix horizontal gameplay risks independently: one damage application per swing (C1–C3), death/respawn state and checkpoint validity (D1–D4), and the shared jump-limit rule (M1). Preserve combo and projectile behavior. | Re-run each named expectation and all existing controls. Exercise real prefab animation, touch and device timing (E3–E4). |
+| 4 / Phase 4 gate | Rebuild both targets and compare baseline manifests, hashes, size and diagnostics. Verify Android with a separate user/profile on a physical device. | Record all 65 named cases, explain any residual failures and obtain approval before adding a platform SDK. |
+| 5 / Phase 5 | Add the current Unity Bridge and Web template to the Web path. Bundle its configuration, initialize before game startup, read host language/device and restore batched progress. Send game_ready at the first interactive frame. | Local test host boots without external assets, unsupported features are hidden, English fallback works and progress survives reload. |
+| 6 / Phase 5 | Connect host pause/audio and visibility with player mute. Use Bridge-only ads, natural interstitial breaks and optional rewarded ads with single settlement. Add keyboard/mouse and touch controls by device type. | Test blocked/failed ads, overlapping pause reasons and focus. Verify no Android ad requests or direct browser persistence in Web. |
+| 7 / Phase 5 gate | Enable Unity decompression fallback, check archive layout and measure cold load, peak memory and gameplay FPS. Test desktop/mobile browsers. | Meet mandatory Playgama limits and document measured gaps against performance recommendations. Review before any upload or publishing action. |
+
+The platform review and official requirement links are in [Baseline report](BASELINE_REPORT.md). The individual issue owners, evidence and status are in [Known issues](KNOWN_ISSUES.md).

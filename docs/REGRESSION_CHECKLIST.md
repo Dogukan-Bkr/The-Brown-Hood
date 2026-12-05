@@ -1,0 +1,25 @@
+# Regression checklist
+
+Use the accepted Phase 3.5 evidence and record a fresh result for each candidate. An unchecked item is pending. Record the commit, dirty inputs, toolchain, platform, device/browser version and exact first failing step with each run.
+
+## Editor gate
+
+- [ ] Use the offline fixture sandbox in [Testing](TESTING.md). Save both NUnit XML files outside the repository.
+- [ ] Compare the original 28 Edit Mode and 3 Play Mode cases individually. All 31 must pass.
+- [ ] Match the other 34 cases by fixture, name and parameters. Compare each failure against [Known issues](KNOWN_ISSUES.md). Review unexpected passes and new failures.
+- [ ] Record the source branch, package lock, active target, open scene, dirty flags, tracked diff and SHA-256 file inventory before and after builds.
+
+## Android device pass
+
+- [ ] Build to a new local path. Inspect the final APK's application ID, version code, SDK levels, merged manifest, permissions, cleartext policy and debug signature. Preserve the installed Play release and its data.
+- [ ] Use a dedicated test device/profile with an empty save namespace and a verified offline provider. Do not install over a player's copy or launch production ad initialization. Record API level, RAM and GPU.
+- [ ] Start from MainMenu, traverse EnterScene and Levels 1–3, then Credit. Check HUD scale, rotation policy and touch input. Test jump after walking off a ledge, double jump, combo, damage, death and checkpoint respawn.
+- [ ] Buy a spear with 60 coins. Record the charge for one tap. Exercise a missing ad configuration, unavailable slot, confirmed/failed reward, duplicate and late callbacks with offline controls.
+- [ ] Background and resume during play and pause. Verify sound, elapsed game time and inventory. Record observed behavior independently of the Editor fixtures.
+
+## Browser and portal pass
+
+- [ ] Serve the Web build on loopback with the correct MIME and Content-Encoding. Use a fresh browser profile, isolated storage and a block on external network access for baseline testing.
+- [ ] Capture console, page errors, failed requests and first interactive frame. Verify MainMenu accepts input, start a level, check keyboard/mouse, touch, resize, focus, audio and pause. Try reload in the isolated profile.
+- [ ] Repeat in Chrome, Edge, Firefox, Opera and Safari across desktop and mobile as available. Record missing device/browser combinations. Measure cold network transfer, first playable frame, startup peak memory and steady gameplay FPS separately.
+- [ ] After Bridge integration, use a test host/provider to check readiness, language, device type, storage on refresh, loss of visibility and opt-in rewards. Test cancellation, error, late delivery and natural interstitial breaks before a release decision.

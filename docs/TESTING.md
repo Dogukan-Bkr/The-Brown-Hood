@@ -1,0 +1,45 @@
+# Running the Unity characterization tests
+
+The two test assemblies run in a disposable Windows Editor project. The Phase 3.4.2 regression baseline consists of 28 Edit Mode cases and 3 Play Mode cases. Phase 3.5 adds Play Mode risk cases from the checkout's `Tools/Testing` templates to the same sandbox assembly.
+
+## Requirements
+
+Use PowerShell 7.4 or later and a licensed Unity 6000.4.0f1 Editor with Windows standalone support. Unity may need access to its package registry on the first import. The sandbox uses the checkout's direct package versions, including Unity Test Framework 1.6.0. Its own Package Manager resolves transitive dependencies. The SDK and MCP connections used by the development project are optional for these commands.
+
+## Create and run
+
+Open PowerShell at the repository root. Run the commands in order. Preflight checks the Unity version, project path, application identifier, company, product and persistent data directory before the runner accepts the sandbox.
+
+```powershell
+$sandbox = & ./Tools/Testing/New-Sandbox.ps1
+& ./Tools/Testing/Run-Sandbox.ps1 -Target $sandbox -Mode Preflight
+& ./Tools/Testing/Run-Sandbox.ps1 -Target $sandbox -Mode EditMode
+& ./Tools/Testing/Run-Sandbox.ps1 -Target $sandbox -Mode PlayMode
+```
+
+For a custom Unity installation, pass `-UnityEditorPath` with the full path to that version's `Unity.exe` on each runner call. Each invocation starts a fresh Editor process. Repeat both test commands for a second independent run. After changing checkout files, create another sandbox and run its preflight so it includes the new inputs.
+
+The runner prints the output directory for each invocation. Find the Editor log and, for test runs, NUnit XML under `$sandbox/TestRuns`. A nonzero Unity exit, missing identity confirmation, or absent or empty test results produce a PowerShell error. Compare the reported totals and skips with the baseline above to detect a missing test. Preserve the failing run's log and XML locally when investigating. After closing its Editor, the generated sandbox directory can be removed.
+
+## What is isolated
+
+The creator copies a reviewed list of gameplay sources, tests, TMP support files and asset metadata. Copies have independent file contents and the sandbox generates its own Library. Its PlayerSettings are written from a small template. The test company is `BrownHoodFixtureLab`, product `Phase342Offline`, and identifier `org.brownhoodfixture.phase342`. These give the fixtures a different PlayerPrefs namespace and persistent data directory from the game. Fresh sandboxes for this same suite share the test identity.
+
+The real ad SDK, private ad configuration, signing files, production scenes, prefabs and SDF atlases are excluded. Only a risk test can arm the offline ad double with a synthetic scenario. It simulates initialization, load, presentation and reward delivery in memory. The fixture creates its TMP font, atlas and material in memory from the read-only Liberation Sans source. Combat tests use synthetic colliders and project tags. Scene-lifetime tests use temporary scenes.
+
+## Interpreting risk results
+
+In the Play Mode XML, `RewardRiskTests` and `GameplayRiskTests` contain the Phase 3.5 cases. The `Current` NUnit category records observed behavior. The `Expected` category asserts a desired invariant. A failed invariant causes a nonzero Unity exit and the runner reports the run directory. Inspect the individual failure message and the fixture name in `results.xml` to distinguish a reproduced defect from a setup error. Count the original regression fixtures separately when comparing against the 31-case baseline.
+
+When adding tests or dependencies, review the explicit input lists in `Tools/Testing/New-Sandbox.ps1` and keep each new Unity asset's `.meta` file. Review new service and storage access before adding a source file. The local sandbox validates Editor gameplay behavior. Android signing, network behavior of the real SDK, real-scene integration and WebGL builds need separate verification.
+
+
+
+## Phase 3.5 evidence and platform builds
+
+The accepted final XML contains 28/28 Edit Mode passes and 22/37 Play Mode passes with zero skips. The original 31 regression cases all passed. Of 34 added Play Mode risk cases, all eight current-behavior cases passed, and 11 of 26 expected-behavior cases passed. The other 15 results remain failing expectations. Compare by parameterized case name when repeating a run. See [Known issues](KNOWN_ISSUES.md).
+
+The lightweight fixture project deliberately omits production scenes and platform SDKs. Platform builds need an independent copy of the full Assets, Packages and ProjectSettings tree, a fresh Library and a unique output directory. From a cleanly identified working tree, omit private configuration and keys before copying. Sanitize signing settings and ad identifiers in the copy, keep the original package lock, scene GUIDs, Android application ID and version code, and verify those inputs before the build. Do not run a resulting APK over an installed release. For Web use a separate browser profile and isolated local origin. Retain raw build logs and artifacts outside the checkout.
+
+Record build result, exit code, cold-process elapsed time and, when available, Unity BuildReport duration and output bytes. Distinguish an imported project or intermediate IL2CPP/Gradle output from a usable player. Inspect the final merged manifest and verify the APK with Android build-tools when an APK exists. Follow the [regression checklist](REGRESSION_CHECKLIST.md) for device and browser coverage.
+
