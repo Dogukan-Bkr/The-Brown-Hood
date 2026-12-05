@@ -1,186 +1,186 @@
 
 
-\# The Brown Hood 2.0 - Engineering Guidelines
+# The Brown Hood 2.0 - Engineering Guidelines
 
 
 
-\## Project Overview
+## Project Overview
 
-\- Engine: Unity 6.4 (6000.4.0f1)
+- Engine: Unity 6.4 (6000.4.0f1)
 
-\- Language: C#
+- Language: C#
 
-\- Genre: 2D Action Platformer
+- Genre: 2D Action Platformer
 
-\- Existing platform: Android
+- Existing platform: Android
 
-\- Target platform: WebGL
+- Target platform: WebGL
 
-\- Web distribution: Playgama
+- Web distribution: Playgama
 
-\- Development branch: feature/the-brown-hood-2.0
+- Development branch: feature/the-brown-hood-2.0
 
 
 
-\## Project Objectives
+## Project Objectives
 
-\- Preserve existing Android functionality.
+- Preserve existing Android functionality.
 
-\- Introduce WebGL compatibility.
+- Introduce WebGL compatibility.
 
-\- Integrate Playgama services.
+- Integrate Playgama services.
 
-\- Improve monetization and player retention.
+- Improve monetization and player retention.
 
-\- Introduce new game modes and leaderboards.
+- Introduce new game modes and leaderboards.
 
-\- Improve maintainability and performance.
+- Improve maintainability and performance.
 
 
 
-\## Engineering Principles
+## Engineering Principles
 
-\- Follow SOLID, DRY, KISS and YAGNI.
+- Follow SOLID, DRY, KISS and YAGNI.
 
-\- Prefer composition over inheritance.
+- Prefer composition over inheritance.
 
-\- Maintain separation of concerns.
+- Maintain separation of concerns.
 
-\- Avoid unnecessary architectural complexity.
+- Avoid unnecessary architectural complexity.
 
-\- Use design patterns only when justified.
+- Use design patterns only when justified.
 
-\- Preserve existing gameplay behavior unless explicitly requested.
+- Preserve existing gameplay behavior unless explicitly requested.
 
 
 
-\## Architecture
+## Architecture
 
-\- Separate gameplay logic from platform-specific services.
+- Separate gameplay logic from platform-specific services.
 
-\- Use interfaces for advertisements, storage,
+- Use interfaces for advertisements, storage,
 
-&#x20; analytics and leaderboard services when needed.
+  analytics and leaderboard services when needed.
 
-\- Prefer dependency injection where appropriate.
+- Prefer dependency injection where appropriate.
 
-\- Use Adapter and Strategy patterns for platform integrations.
+- Use Adapter and Strategy patterns for platform integrations.
 
-\- Use events for decoupled communication when appropriate.
+- Use events for decoupled communication when appropriate.
 
-\- Avoid introducing unnecessary Singleton instances.
+- Avoid introducing unnecessary Singleton instances.
 
 
 
-\## Unity Rules
+## Unity Rules
 
-\- Do not change the Unity version without approval.
+- Do not change the Unity version without approval.
 
-\- Do not upgrade packages without approval.
+- Do not upgrade packages without approval.
 
-\- Preserve existing serialized references and GUIDs.
+- Preserve existing serialized references and GUIDs.
 
-\- Preserve Unity .meta files.
+- Preserve Unity .meta files.
 
-\- Do not modify scenes or prefabs unnecessarily.
+- Do not modify scenes or prefabs unnecessarily.
 
-\- Never edit generated Unity directories.
+- Never edit generated Unity directories.
 
-\- Keep Android and WebGL compilation compatible.
+- Keep Android and WebGL compilation compatible.
 
-\- Avoid unnecessary work and allocations in Update().
+- Avoid unnecessary work and allocations in Update().
 
-\- Profile performance before major optimization.
+- Profile performance before major optimization.
 
 
 
-\## Monetization Rules
+## Monetization Rules
 
-\- Preserve the existing Android AdMob implementation.
+- Preserve the existing Android AdMob implementation.
 
-\- Isolate platform-specific advertising SDKs.
+- Isolate platform-specific advertising SDKs.
 
-\- Use test advertisements during development.
+- Use test advertisements during development.
 
-\- Never grant rewarded-ad benefits before confirmation.
+- Never grant rewarded-ad benefits before confirmation.
 
-\- Prevent duplicate reward claims.
+- Prevent duplicate reward claims.
 
-\- Handle unavailable advertisements gracefully.
+- Handle unavailable advertisements gracefully.
 
-\- Never interrupt active combat with forced advertisements.
+- Never interrupt active combat with forced advertisements.
 
 
 
-\## Security
+## Security
 
-\- Never commit passwords, signing keys or secrets.
+- Never commit passwords, signing keys or secrets.
 
-\- Never expose private configuration files.
+- Never expose private configuration files.
 
-\- Do not modify Android signing credentials.
+- Do not modify Android signing credentials.
 
-\- Do not trust client-submitted leaderboard scores.
+- Do not trust client-submitted leaderboard scores.
 
-\- Document security limitations explicitly.
+- Document security limitations explicitly.
 
 
 
-\## Git Workflow
+## Git Workflow
 
-\- Work only on feature/the-brown-hood-2.0.
+- Work only on feature/the-brown-hood-2.0.
 
-\- Never modify or merge into main without approval.
+- Never modify or merge into main without approval.
 
-\- Do not automatically commit or push changes.
+- Do not automatically commit or push changes.
 
-\- Never discard existing user changes.
+- Never discard existing user changes.
 
-\- Keep changes small, focused and reversible.
+- Keep changes small, focused and reversible.
 
-\- Follow Conventional Commits.
+- Follow Conventional Commits.
 
 
 
-\## Testing
+## Testing
 
-\- Preserve existing gameplay functionality.
+- Preserve existing gameplay functionality.
 
-\- Add Edit Mode and Play Mode tests where appropriate.
+- Add Edit Mode and Play Mode tests where appropriate.
 
-\- Validate Android and WebGL builds when possible.
+- Validate Android and WebGL builds when possible.
 
-\- Report tests that could not be executed.
+- Report tests that could not be executed.
 
-\- Never claim a successful build without verification.
+- Never claim a successful build without verification.
 
 
 
-\## Development Workflow
+## Development Workflow
 
-1\. Inspect relevant existing code.
+1. Inspect relevant existing code.
 
-2\. Identify dependencies and potential risks.
+2. Identify dependencies and potential risks.
 
-3\. Propose a focused implementation plan.
+3. Propose a focused implementation plan.
 
-4\. Implement only the approved scope.
+4. Implement only the approved scope.
 
-5\. Review changes and run available tests.
+5. Review changes and run available tests.
 
-6\. Report modified files and remaining risks.
+6. Report modified files and remaining risks.
 
 
 
-\## Communication
+## Communication
 
-\- Explain findings and implementation summaries in Turkish.
+- Explain findings and implementation summaries in Turkish.
 
-\- Use English for code identifiers and technical documentation.
+- Use English for code identifiers and technical documentation.
 
-\- Provide evidence for architectural recommendations.
+- Provide evidence for architectural recommendations.
 
-\- Clearly distinguish verified facts from assumptions.
+- Clearly distinguish verified facts from assumptions.
 
 
 
