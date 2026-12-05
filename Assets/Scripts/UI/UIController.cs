@@ -1,10 +1,8 @@
-﻿using GoogleMobileAds.Api;
-using TMPro;
+﻿using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using System;
 using UnityEngine.SceneManagement;
-using System.Linq;
 using System.Collections.Generic;
 using UnityEngine.Events;
 
@@ -37,13 +35,7 @@ public class UIController : MonoBehaviour
 
     private readonly List<(UnityEvent click, UnityAction action)> runtimeButtonListeners = new();
 
-    private RewardedAd rewardedAdSpear;
-    private RewardedAd rewardedAdArrow;
-    private RewardedAd rewardedAdCoin;
-    private RewardedAd rewardedAdHealth;
-
-    private AdmobRewardedIDs adIds;
-    private string testId;
+    private IRewardedAdProvider ads;
 
     private void Awake()
     {
@@ -52,55 +44,14 @@ public class UIController : MonoBehaviour
 
     private void Start()
     {
-        AssignButtonListeners();
-        try
-        {
-            InitializeAds();
-        }
-        catch (Exception error)
-        {
-            Debug.LogError($"AdMob initialization failed ({error.GetType().Name}).");
-        }
+        InitializeShop(RewardedAdProviders.Create());
     }
 
-    private void InitializeAds()
+    internal void InitializeShop(IRewardedAdProvider provider)
     {
-        ConfigData config = ConfigLoader.LoadConfig();
-
-        if (config == null || config.admob == null)
-        {
-            Debug.LogError("AdMob konfigürasyonu yüklenemedi!");
-            return;
-        }
-
-        adIds = config.admob.rewarded;
-        testId = config.admob.testId;
-
-        MobileAds.Initialize(initStatus =>
-        {
-            Debug.Log("AdMob SDK initialized.");
-            var adapterStatusMap = initStatus?.getAdapterStatusMap();
-            if (adapterStatusMap == null)
-            {
-                Debug.LogError("AdMob SDK returned no initialization status.");
-                return;
-            }
-            foreach (var adapter in adapterStatusMap)
-            {
-                Debug.Log($"Adapter: {adapter.Key}, Status: {adapter.Value.InitializationState}");
-            }
-
-            if (adapterStatusMap.Values.All(status => status.InitializationState == AdapterState.Ready))
-            {
-                Debug.Log("AdMob SDK initialized successfully.");
-            }
-            else
-            {
-                Debug.LogError("AdMob SDK initialization failed for some adapters.");
-            }
-        });
-
-        RequestRewardedAds();
+        AssignButtonListeners();
+        ads = provider;
+        ads.Initialize();
     }
 
     private void AssignButtonListeners()
@@ -149,41 +100,13 @@ public class UIController : MonoBehaviour
     private void OnDestroy()
     {
         RemoveRuntimeButtonListeners();
-    }
-
-    private void RequestRewardedAds()
-    {
-         LoadRewardedAd(adIds?.spear, ad => rewardedAdSpear = ad);
-         LoadRewardedAd(adIds?.arrow, ad => rewardedAdArrow = ad);
-         LoadRewardedAd(adIds?.coin, ad => rewardedAdCoin = ad);
-         LoadRewardedAd(adIds?.health, ad => rewardedAdHealth = ad);
-
-        // Test ID'ler aktif:
-        //LoadRewardedAd(testId, ad => rewardedAdSpear = ad);
-        //LoadRewardedAd(testId, ad => rewardedAdArrow = ad);
-        //LoadRewardedAd(testId, ad => rewardedAdCoin = ad);
-        //LoadRewardedAd(testId, ad => rewardedAdHealth = ad);
-    }
-
-    private void LoadRewardedAd(string adUnitId, Action<RewardedAd> callback)
-    {
-        AdRequest request = new AdRequest();
-        RewardedAd.Load(adUnitId, request, (RewardedAd ad, LoadAdError error) =>
-        {
-            if (error != null || ad == null)
-            {
-                Debug.LogError($"Ad Load Failed: {error?.GetMessage()}");
-                return;
-            }
-
-            ad.OnAdFullScreenContentClosed += () => LoadRewardedAd(adUnitId, callback);
-            callback.Invoke(ad);
-        });
+        ads?.Dispose();
+        ads = null;
     }
 
     public void GetHealthByAd()
     {
-        ShowRewardedAd(rewardedAdHealth, () =>
+        ShowRewardedAd(RewardedPlacement.Health, () =>
         {
             if (PlayerHealthController.instance.currentHP < PlayerHealthController.instance.maxHP)
             {
@@ -199,37 +122,56 @@ public class UIController : MonoBehaviour
 
     public void GetSpearByAd()
     {
-        ShowRewardedAd(rewardedAdSpear, () => GameManager.instance.spearCount += 3);
+        ShowRewardedAd(RewardedPlacement.Spear, () => GameManager.instance.spearCount += 3);
     }
 
     public void GetArrowByAd()
     {
-        ShowRewardedAd(rewardedAdArrow, () => GameManager.instance.arrowCount += 5);
+        ShowRewardedAd(RewardedPlacement.Arrow, () => GameManager.instance.arrowCount += 5);
     }
 
     public void GetCoinByAd()
     {
-        ShowRewardedAd(rewardedAdCoin, () => GameManager.instance.coinCount += 25);
+        ShowRewardedAd(RewardedPlacement.Coin, () => GameManager.instance.coinCount += 25);
     }
 
-    void ShowRewardedAd(RewardedAd ad, Action rewardAction)
+    private void ShowRewardedAd(RewardedPlacement placement, Action rewardAction)
     {
-        if (ad != null && ad.CanShowAd())
+        if (ads == null || !ads.IsReady(placement))
         {
-            ad.Show((Reward reward) =>
-            {
-                rewardAction.Invoke();
-                UpdateUI();
-            });
+            ShowAdUnavailable();
+            return;
         }
-        else
+
+        ads.Show(placement, outcome =>
         {
-            Debug.LogError("Rewarded ad not ready.");
-            if (adStatusTxt != null)
+            if (this == null) return;
+            switch (outcome)
             {
-                adStatusTxt.text = "Reklam yüklenmedi, lütfen daha sonra tekrar deneyin.";
+                case RewardedAdOutcome.Earned:
+                    rewardAction();
+                    UpdateUI();
+                    break;
+                case RewardedAdOutcome.Unavailable:
+                    ShowAdUnavailable();
+                    break;
+                case RewardedAdOutcome.Failed:
+                    SetAdUnavailableText();
+                    break;
             }
-        }
+        });
+    }
+
+    private void ShowAdUnavailable()
+    {
+        Debug.LogError("Rewarded ad not ready.");
+        SetAdUnavailableText();
+    }
+
+    private void SetAdUnavailableText()
+    {
+        if (adStatusTxt != null)
+            adStatusTxt.text = "Reklam yüklenmedi, lütfen daha sonra tekrar deneyin.";
     }
 
     public void UpdateUI()

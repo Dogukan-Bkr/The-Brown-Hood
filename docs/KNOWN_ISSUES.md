@@ -27,3 +27,16 @@ Phase 3.5 used an offline Editor sandbox. Its final NUnit XML recorded 15 failed
 Phase 4.1 reproduced A1 (missing config and synchronous SDK exception) and A2 before the fix. The same five selected cases passed afterwards, including the two existing passing controls. Each purchase spent 30 coins and added two spears. The prefab had ten enabled Inspector actions targeting its own UIController. None of the three level scenes overrode those button fields or actions. A3, R1 and R3 remain open.
 
 See [Testing](TESTING.md) for the isolated runner and [Baseline report](BASELINE_REPORT.md) for platform build evidence.
+
+## Phase 4.2 verification against the Phase 4.1 cases
+
+| Issue | Current status | Evidence and next decision |
+| --- | --- | --- |
+| A1, A2, R2, R4 | Passing controls | Offline purchases and button ownership are preserved. Close alone gives no reward. Confirmation after close still pays while its owner and retained ad are live. |
+| A3, E2 | Partially resolved | SdkShowExceptionIsContained passes. A presentation failure releases the ad and leaves the balance intact. Replacement count is 4 vs. 5 expected. Load errors still have no recovery policy. Review bounded recovery in Phase 4.4. |
+| R1 | Open | DuplicateApplicationCallbackGrantsOnce receives two earned notifications, ending at 110 coins vs. 85 expected. Associate one settlement with one presentation in Phase 4.3. |
+| R3 | Passing destroyed-owner scenario | An old confirmation after scene unload leaves Level2 at 30 coins. Provider disposal suppresses callbacks and the UI checks its lifetime. Settlement when the same UI survives a wallet/level change is still unspecified. |
+| C1, C2, D1, D3, D4, M1 | Eight failing gameplay expectations | Two multi-collider attacks, overlap plus trigger, respawn flag, origin checkpoint, effect location and two jump inputs retain the Phase 4.1 results. |
+| E3, E4 | Integration pending | Offline tests now cover all four reward amounts and the health cap. Native mediation ordering, lost rewards on process termination and final Android/Web packaging require device/build evidence. |
+
+No new failures appeared among the 70 previous cases. Eleven added cases passed. The latest counts are in [Testing](TESTING.md).

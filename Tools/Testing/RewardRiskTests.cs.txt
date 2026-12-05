@@ -14,7 +14,8 @@ public sealed class RewardRiskTests : RiskFixture
     private Component buy, adButton;
     private Type Boundary => GameType("OfflineAds");
     private int Count(string name) => (int)Boundary.GetField(name).GetValue(null);
-    private object CoinAd => Read<object>(ui, "rewardedAdCoin");
+    private object Ad(string placement) => Boundary.GetMethod("For").Invoke(null, new object[] { placement });
+    private object CoinAd => Ad("Coin");
     private int Coins => Read<int>(manager, "coinCount");
 
     [SetUp]
@@ -28,7 +29,12 @@ public sealed class RewardRiskTests : RiskFixture
         Put(manager, "coinCount", 60);
     }
     [TearDown]
-    public void ResetOfflineProvider() => Boundary.GetMethod("Reset").Invoke(null, null);
+    public void ResetOfflineProvider()
+    {
+        // Unity does not call OnDestroy for a fixture that has never been active.
+        if (ui != null) (Read<object>(ui, "ads") as IDisposable)?.Dispose();
+        Boundary.GetMethod("Reset").Invoke(null, null);
+    }
 
     private void StartUi(string scenario)
     {
@@ -44,9 +50,10 @@ public sealed class RewardRiskTests : RiskFixture
             LogAssert.Expect(LogType.Error, "AdMob SDK initialization failed for some adapters.");
         if (scenario == "unavailable" || scenario == "init-pending")
         {
-            for (var i = 0; i < 4; i++) LogAssert.Expect(LogType.Error, "Ad Load Failed: Offline");
+            foreach (var placement in new[] { "Spear", "Arrow", "Coin", "Health" })
+                LogAssert.Expect(LogType.Error, $"Ad load failed for {placement}.");
         }
-        Call(ui, "Start");
+        Call(ui, "InitializeShop", Activator.CreateInstance(GameType("AdMobRewardedAdProvider")));
     }
     private void PersistentBuy()
     {
@@ -253,6 +260,108 @@ public sealed class RewardRiskTests : RiskFixture
         catch (Exception e) { callbackError = e; }
         Assert.That(Coins, Is.EqualTo(30), "Old UI has been unloaded. Callback error: " + callbackError?.GetType().Name);
         Assert.That(callbackError, Is.Null);
+    }
+    private object Provider => Read<object>(ui, "ads");
+    private System.Collections.Generic.List<string> Observe(string placement)
+        => (System.Collections.Generic.List<string>)Boundary.GetMethod("Observe").Invoke(null, new[] { Provider, placement });
+
+    [Test, Category("Expected")]
+    public void DefaultEditorProviderLeavesShopOffline()
+    {
+        Call(ui, "Start");
+        Assert.That(Provider.GetType().Name, Is.EqualTo("NullRewardedAdProvider"));
+        Click(buy).Invoke();
+        Assert.That(Coins, Is.EqualTo(30));
+        foreach (var name in new[] { "Health", "Spear", "Arrow", "Coin" })
+        {
+            var placement = Enum.Parse(GameType("RewardedPlacement"), name);
+            Assert.That(Call(Provider, "IsReady", placement), Is.False);
+            Assert.That(Observe(name), Is.EqualTo(new[] { "Unavailable" }));
+        }
+        Assert.That(Count("Loads"), Is.Zero);
+        Assert.That(Count("Shows"), Is.Zero);
+    }
+
+    [Test, Category("Expected")]
+    public void ShopAcceptsIndependentProvider()
+    {
+        var manual = Activator.CreateInstance(GameType("ManualRewardProvider"));
+        Call(ui, "InitializeShop", manual);
+        Click(adButton).Invoke();
+        Assert.That(Coins, Is.EqualTo(60));
+        Call(manual, "Confirm");
+        Assert.That(Coins, Is.EqualTo(85));
+        Assert.That(Count("Loads"), Is.Zero);
+    }
+
+    [TestCase("Spear", 3), TestCase("Arrow", 5), TestCase("Coin", 25),
+     TestCase("Health", 50), TestCase("Health", 10), Category("Expected")]
+    public void PlacementConfirmationPreservesBalance(string placement, int delta)
+    {
+        var hp = Game("PlayerHealthController");
+        SetSingleton("PlayerHealthController", hp);
+        int initialHP = delta == 10 ? 90 : 20;
+        Put(hp, "maxHP", 100);
+        Put(hp, "currentHP", initialHP);
+        StartUi("ready");
+        Call(ui, "Get" + placement + "ByAd");
+        Assert.That(Count("Shows"), Is.EqualTo(1));
+        Assert.That(Coins, Is.EqualTo(60));
+        Assert.That(Read<int>(hp, "currentHP"), Is.EqualTo(initialHP));
+        Call(Ad(placement), "DeliverEarned");
+        Assert.That(Coins, Is.EqualTo(placement == "Coin" ? 60 + delta : 60));
+        Assert.That(Read<int>(manager, "spearCount"), Is.EqualTo(placement == "Spear" ? delta : 0));
+        Assert.That(Read<int>(manager, "arrowCount"), Is.EqualTo(placement == "Arrow" ? delta : 0));
+        Assert.That(Read<int>(hp, "currentHP"), Is.EqualTo(placement == "Health" ? initialHP + delta : initialHP));
+    }
+
+    [TestCase("Close"), TestCase("FailPresentation"), Category("Expected")]
+    public void AdapterReportsPresentationOutcome(string signal)
+    {
+        StartUi("ready");
+        var observed = Observe("Coin");
+        var shown = CoinAd;
+        if (signal == "Close") Call(shown, "DeliverEarned");
+        Call(shown, signal);
+        Assert.That(observed, Is.EqualTo(signal == "Close" ? new[] { "Earned", "Closed" } : new[] { "Failed" }));
+    }
+
+    [Test, Category("Expected")]
+    public void DestroyReleasesSlotsAndIgnoresPreviouslyClosedAd()
+    {
+        ui.gameObject.SetActive(true);
+        StartUi("ready");
+        var observed = Observe("Coin");
+        var shown = CoinAd;
+        Call(shown, "Close");
+        var ads = new[] { shown, CoinAd, Ad("Health"), Ad("Arrow"), Ad("Spear") };
+        var provider = (IDisposable)Provider;
+        UnityEngine.Object.DestroyImmediate(ui.gameObject);
+        provider.Dispose();
+        foreach (var ad in ads)
+        {
+            Assert.That(ad.GetType().GetProperty("HasSubscriptions").GetValue(ad), Is.False);
+            Assert.That(ad.GetType().GetProperty("DestroyCalls").GetValue(ad), Is.EqualTo(1));
+            Call(ad, "Close");
+        }
+        Call(shown, "DeliverEarned");
+        Assert.That(observed, Is.EqualTo(new[] { "Closed" }));
+        Assert.That(Count("Loads"), Is.EqualTo(5));
+    }
+
+    [Test, Category("Expected")]
+    public void LateLoadsAfterDisposalAreDestroyed()
+    {
+        StartUi("late-load");
+        ((IDisposable)Provider).Dispose();
+        Boundary.GetMethod("FinishLoads").Invoke(null, null);
+        foreach (var name in new[] { "Coin", "Health", "Spear", "Arrow" })
+        {
+            var ad = Ad(name);
+            Assert.That(ad.GetType().GetProperty("HasSubscriptions").GetValue(ad), Is.False);
+            Assert.That(ad.GetType().GetProperty("DestroyCalls").GetValue(ad), Is.EqualTo(1));
+        }
+        Assert.That(Observe("Coin"), Is.EqualTo(new[] { "Unavailable" }));
     }
 }
 #endif

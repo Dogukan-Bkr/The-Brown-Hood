@@ -15,3 +15,7 @@ Phase 3.6/3.7 records build evidence and prepares a checkpoint. The work below r
 Phase 4.1 completed the A1/A2 portion of step 1. The offline suite verified shop and panel startup without a working ad provider and single execution for existing Canvas actions. The remaining provider, presentation and reward work requires separate approval. Platform builds are scheduled for Phase 4.9.
 
 The platform review and official requirement links are in [Baseline report](BASELINE_REPORT.md). The individual issue owners, evidence and status are in [Known issues](KNOWN_ISSUES.md).
+
+## Phase 4.2 checkpoint
+
+The provider boundary is implemented. The Android player selects the SDK adapter. WebGL, the Editor and unsupported players select the offline null provider. The current gate has 71 passes and 10 known failures across 81 cases. The Android and WebGL managed compilation paths passed. The next approval can cover Phase 4.3 reward ownership and once-per-presentation settlement. Preserve the close-before-earned control and four reward amounts. Carry A3 presentation-failure recovery into Phase 4.4. Keep the full Android/WebGL build and device/browser gate in Phase 4.9. Historical Phase 3 and Phase 4.1 evidence remains above.

@@ -25,6 +25,7 @@ foreach ($id in @(
 }
 
 $gameScripts = @(
+    'Advertising/IRewardedAdProvider', 'Advertising/RewardedAdProviders', 'Advertising/AdMobRewardedAdProvider',
     'AudioManager/AudioManager', 'Config/ConfigData', 'GameManager/GameManager', 'UI/UIController',
     'Player/PlayerHealthController', 'Player/PlayerMovementController', 'Player/JoystickController',
     'Player/Weapons/ShotModeController', 'Player/Weapons/Sword/SwordController',
@@ -52,6 +53,7 @@ $assets = @(
 )
 $files = @(
     foreach ($file in $assets) { $file; "$file.meta" }
+    'Assets/Scripts/Advertising.meta'
     'Assets/Tests.meta'
     'Assets/Tests/EditMode.meta'
     'Assets/Tests/PlayMode.meta'
@@ -113,6 +115,8 @@ PlayerSettings:
     Android: org.brownhoodfixture.phase342
   AndroidMinSdkVersion: 25
 '@ | Set-Content -Encoding utf8 -LiteralPath "$target/ProjectSettings/ProjectSettings.asset"
+# Compile the Android adapter against the offline SDK double, keeping default Editor selection intact.
+Set-Content -LiteralPath "$target/Assets/csc.rsp" -Value '-define:BROWN_HOOD_OFFLINE_ADS' -Encoding utf8
 # Write last so a partially copied project cannot be selected by the runner.
 Set-Content -LiteralPath "$target/.brownhood-test-sandbox" -Value 'Phase342Offline' -Encoding utf8
 (Get-Item -LiteralPath $target).FullName

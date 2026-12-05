@@ -19,7 +19,39 @@ public static class OfflineAds
 {
     public static string Scenario;
     public static int Loads, Shows;
-    public static void Reset() { Scenario = null; Loads = 0; Shows = 0; }
+    public static readonly Dictionary<string, RewardedAd> Ads = new();
+    public static readonly List<Action> Pending = new();
+    public static RewardedAd For(string placement) => Ads["fixture-" + placement.ToLowerInvariant()];
+    public static void FinishLoads()
+    {
+        foreach (var finish in Pending) finish();
+        Pending.Clear();
+    }
+    public static List<string> Observe(IRewardedAdProvider provider, string placement)
+    {
+        var events = new List<string>();
+        provider.Show((RewardedPlacement)Enum.Parse(typeof(RewardedPlacement), placement),
+            outcome => events.Add(outcome.ToString()));
+        return events;
+    }
+    public static void Reset()
+    {
+        MobileAds.RaiseAdEventsOnUnityMainThread = false;
+        Scenario = null;
+        Loads = Shows = 0;
+        Ads.Clear();
+        Pending.Clear();
+    }
+}
+
+public sealed class ManualRewardProvider : IRewardedAdProvider
+{
+    private Action<RewardedAdOutcome> pending;
+    public void Initialize() { }
+    public bool IsReady(RewardedPlacement placement) => placement == RewardedPlacement.Coin;
+    public void Show(RewardedPlacement placement, Action<RewardedAdOutcome> notify) => pending = notify;
+    public void Confirm() => pending(RewardedAdOutcome.Earned);
+    public void Dispose() => pending = null;
 }
 
 namespace GoogleMobileAds.Api
@@ -34,6 +66,7 @@ namespace GoogleMobileAds.Api
     }
     public static class MobileAds
     {
+        public static bool RaiseAdEventsOnUnityMainThread { get; set; }
         public static void Initialize(Action<InitializationStatus> callback)
         {
             if (OfflineAds.Scenario == null || OfflineAds.Scenario == "init-throws")
@@ -50,6 +83,9 @@ namespace GoogleMobileAds.Api
     {
         public event Action OnAdFullScreenContentClosed;
         public event Action<AdError> OnAdFullScreenContentFailed;
+        public int DestroyCalls { get; private set; }
+        public bool HasSubscriptions => OnAdFullScreenContentClosed != null || OnAdFullScreenContentFailed != null;
+        public void Destroy() { DestroyCalls++; ready = false; }
         private bool ready = true;
         private Action<Reward> earned;
         public static void Load(string id, AdRequest request, Action<RewardedAd, LoadAdError> callback)
@@ -59,7 +95,17 @@ namespace GoogleMobileAds.Api
             OfflineAds.Loads++;
             if (OfflineAds.Scenario == "unavailable" || OfflineAds.Scenario == "init-pending")
                 callback(null, new LoadAdError());
-            else callback(new RewardedAd(), null);
+            else
+            {
+                void Complete()
+                {
+                    var ad = new RewardedAd();
+                    OfflineAds.Ads[id] = ad;
+                    callback(ad, null);
+                }
+                if (OfflineAds.Scenario == "late-load") OfflineAds.Pending.Add(Complete);
+                else Complete();
+            }
         }
         public bool CanShowAd() => ready;
         public void Show(Action<Reward> callback)
