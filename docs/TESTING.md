@@ -64,3 +64,17 @@ Run the same offline sandbox preflight, Edit Mode and Play Mode commands above. 
 Before the change, those three cases produced one pass and two failures. A duplicate earned signal raised 60 coins to 110. With the same UI alive across a Level2 reset, the old signal delivered twice raised the new balance from 30 to 80. With the change, all three targeted cases passed. The final full run produced 28/28 Edit Mode and 62/71 Play Mode passes, with 9 failures and zero skips. All 81 previous cases were found by name and parameters, 72 passed, and R1 was the only failing case that changed result. All 31 original regressions, five Phase 4.1 additions and eleven Phase 4.2 architecture cases passed. All 18 new cases passed. No previous assertions were changed.
 
 The 18 cases cover duplicate confirmation across four placements, independent presentations, same-UI resource resets, rejected or throwing providers, repeated close and late earning, concurrent shops, full health and replaced health owners. Fault injection also covers re-entrant HUD callbacks, a broken HUD, checked balance overflow, a managed confirmation already queued during native eviction, a synchronous close followed by a throw and a confirmation during failed-handle destruction. SDK sequencing in these cases is simulated. Full Play Mode still exits with code 2 for the nine named expectations in [Known issues](KNOWN_ISSUES.md).
+
+## Phase 4.4 recovery verification
+
+Use the existing offline sandbox and preflight. The original PresentationFailureRequestsReplacementLikeClose case still expects five loads. It failed at four before the change and passed at five afterwards. Full runs used the normal Edit Mode and Play Mode entry points.
+
+| Run | Cases | Passed | Failed | Skipped |
+| --- | ---: | ---: | ---: | ---: |
+| Edit Mode | 28 | 28 | 0 | 0 |
+| Play Mode | 88 | 80 | 8 | 0 |
+| Total | 116 | 108 | 8 | 0 |
+
+All 99 Phase 4.3 names and parameters were present, 91 passed and the same eight gameplay expectations remain red. All 17 new cases passed. The original 31 regressions and the 5, 11 and 18 additions from Phases 4.1, 4.2 and 4.3 all passed. A full Play Mode run still returns Unity exit code 2 for those gameplay failures.
+
+The test boundary can replay obsolete load and terminal callbacks, distinguish Android and mediation error domains, throw on show/load/cleanup and advance per-request delays without sleeping. The paused-time test uses the production Task.Delay with the offline SDK and waits for the first two-second retry. The no-terminal tests try other placements and another provider, deliver a legitimate late reward and verify that only a native terminal event opens the display gate again. The no-label test checks the fallback message and ordinary purchasing. Verify final text placement and native event delivery on devices in Phase 4.9.

@@ -15,6 +15,7 @@ internal static class RewardedAdProviders
 internal sealed class NullRewardedAdProvider : IRewardedAdProvider
 {
     public void Initialize() { }
+    public RewardedAdAvailability GetAvailability(RewardedPlacement placement) => RewardedAdAvailability.Unavailable;
     public bool IsReady(RewardedPlacement placement) => false;
     public void Show(RewardedPlacement placement, Action<RewardedAdOutcome> notify)
         => notify(RewardedAdOutcome.Unavailable);

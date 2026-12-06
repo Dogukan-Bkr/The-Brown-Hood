@@ -23,3 +23,11 @@ Use the accepted Phase 3.5 evidence and record a fresh result for each candidate
 - [ ] Capture console, page errors, failed requests and first interactive frame. Verify MainMenu accepts input, start a level, check keyboard/mouse, touch, resize, focus, audio and pause. Try reload in the isolated profile.
 - [ ] Repeat in Chrome, Edge, Firefox, Opera and Safari across desktop and mobile as available. Record missing device/browser combinations. Measure cold network transfer, first playable frame, startup peak memory and steady gameplay FPS separately.
 - [ ] After Bridge integration, use a test host/provider to check readiness, language, device type, storage on refresh, loss of visibility and opt-in rewards. Test cancellation, error, late delivery and natural interstitial breaks before a release decision.
+
+## Phase 4.4 ad recovery
+
+- [ ] In the offline sandbox, compare the A3 load count before and after a presentation failure. Require exactly one replacement, including when a duplicate failure or a synchronous throw follows.
+- [ ] Exercise the five retry delays with virtual time, success resetting the budget, invalid IDs, disposal and stale callbacks. Run the real delay against the offline SDK with gameplay time paused.
+- [ ] Withhold terminal events. Try another placement, destroy the shop and recreate its provider. Verify a late genuine close releases the native gate and a timeout or focus change cannot open a second ad.
+- [ ] During Phase 4.9 device testing, verify the optional label and the five-second fallback in both shops, screen safe areas, portrait/landscape as supported and app background/resume. Use only approved test inventory. Record observed mediation order, missing callbacks and actual native handle disposal separately.
+- [ ] Confirm WebGL and the Editor still select the null provider and continue ordinary purchases during ad outages.

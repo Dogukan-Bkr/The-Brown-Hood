@@ -23,3 +23,7 @@ The provider boundary is implemented. The Android player selects the SDK adapter
 ## Phase 4.3 checkpoint
 
 The level resource session now owns each rewarded transaction. Fullscreen presentation and one-time settlement have separate lifetimes. The next approved advertising task can address presentation failure recovery and missing terminal events in Phase 4.4. Preserve late confirmation after close, the level ownership check and the four existing reward amounts. Keep durable cross-level compensation and wallet design in Phase 6, with native/device packaging verification in Phase 4.9.
+
+## Phase 4.4 checkpoint
+
+The Android adapter now replaces failed presentations and retries recoverable loads within a per-placement budget. The next approved phase can use the recovery contract and the existing reward transaction tests. Keep missing native terminal events and physical-device UI/mediation checks as explicit release risks. Schedule full APK and WebGL build validation in Phase 4.9.

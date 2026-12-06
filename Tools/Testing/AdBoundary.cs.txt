@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 using GoogleMobileAds.Api;
 
 // Compiled only by New-Sandbox.ps1. A test has to select a scenario before Start may use this boundary.
@@ -9,8 +11,9 @@ public static class ConfigLoader
     {
         if (OfflineAds.Scenario == null) throw new InvalidOperationException("Unexpected ad config access.");
         if (OfflineAds.Scenario == "missing") return null;
+        string coinId = OfflineAds.Scenario == "empty-coin-id" ? " " : "fixture-coin";
         return new ConfigData { admob = new AdmobConfig { rewarded = new AdmobRewardedIDs {
-            coin = "fixture-coin", arrow = "fixture-arrow", spear = "fixture-spear", health = "fixture-health"
+            coin = coinId, arrow = "fixture-arrow", spear = "fixture-spear", health = "fixture-health"
         } } };
     }
 }
@@ -18,6 +21,33 @@ public static class ConfigLoader
 public static class OfflineAds
 {
     public static string Scenario;
+    public static RewardedAd LastShown, Stray;
+    public static readonly Dictionary<string, Action> RepeatLoad = new();
+    public static readonly List<int> Delays = new();
+    private static readonly List<(int due, TaskCompletionSource<bool> done, CancellationTokenRegistration cancel)> timers = new();
+    private static int now;
+    public static IRewardedAdProvider CreateProvider() => new AdMobRewardedAdProvider(Wait);
+    private static Task Wait(int ms, CancellationToken token)
+    {
+        var done = new TaskCompletionSource<bool>();
+        var cancel = token.Register(() => done.TrySetCanceled());
+        Delays.Add(ms);
+        timers.Add((now + ms, done, cancel));
+        return done.Task;
+    }
+    public static void Advance(int ms)
+    {
+        now += ms;
+        foreach (var timer in timers.ToArray())
+        {
+            if (timer.due > now && !timer.done.Task.IsCompleted) continue;
+            timers.Remove(timer);
+            timer.cancel.Dispose();
+            timer.done.TrySetResult(true);
+        }
+    }
+    public static int PendingRetries() => timers.FindAll(t => !t.done.Task.IsCompleted).Count;
+    public static Action CaptureOldLoad(string name) => RepeatLoad["fixture-" + name.ToLowerInvariant()];
     public static int Loads, Shows;
     public static readonly Dictionary<string, RewardedAd> Ads = new();
     public static readonly List<Action> Pending = new();
@@ -36,6 +66,14 @@ public static class OfflineAds
     }
     public static void Reset()
     {
+        // A simulated native screen must send its terminal event, even after the owning UI is gone.
+        LastShown?.Close();
+        LastShown = Stray = null;
+        foreach (var timer in timers) timer.cancel.Dispose();
+        timers.Clear();
+        Delays.Clear();
+        RepeatLoad.Clear();
+        now = 0;
         MobileAds.RaiseAdEventsOnUnityMainThread = false;
         Scenario = null;
         Loads = Shows = 0;
@@ -51,6 +89,7 @@ public sealed class ManualRewardProvider : IRewardedAdProvider
     public int Shows => presentations.Count;
     public bool ThrowOnShow;
     public void Initialize() { }
+    public RewardedAdAvailability GetAvailability(RewardedPlacement placement) => RewardedAdAvailability.Ready;
     public bool IsReady(RewardedPlacement placement) => true;
     public void Show(RewardedPlacement placement, Action<RewardedAdOutcome> notify)
     {
@@ -86,7 +125,16 @@ namespace GoogleMobileAds.Api
     }
     public class Reward { }
     public class AdRequest { }
-    public class LoadAdError { public string GetMessage() => "Offline"; }
+    public class LoadAdError
+    {
+        private readonly int code;
+        private readonly string domain;
+        public LoadAdError(int code = 2, string domain = "com.google.android.gms.ads")
+        { this.code = code; this.domain = domain; }
+        public int GetCode() => code;
+        public string GetDomain() => domain;
+        public string GetMessage() => "Offline";
+    }
     public class AdError { }
     public class RewardedAd
     {
@@ -97,6 +145,7 @@ namespace GoogleMobileAds.Api
         public void Destroy()
         {
             DestroyCalls++;
+            if (OfflineAds.Scenario == "destroy-throws") throw new InvalidOperationException("Injected cleanup failure.");
             ready = false;
             if (OfflineAds.Scenario == "earned-during-failed-cleanup") DeliverEarned();
         }
@@ -107,6 +156,16 @@ namespace GoogleMobileAds.Api
             if (OfflineAds.Scenario == null || !id.StartsWith("fixture-", StringComparison.Ordinal))
                 throw new InvalidOperationException("Unexpected ad request.");
             OfflineAds.Loads++;
+            if (id == "fixture-coin")
+            {
+                switch (OfflineAds.Scenario)
+                {
+                    case "load-throws": throw new InvalidOperationException("Offline load exception.");
+                    case "coin-fails": callback(null, new LoadAdError()); return;
+                    case "invalid-coin": callback(null, new LoadAdError(1)); return;
+                    case "foreign-domain": callback(null, new LoadAdError(1, "fixture-mediator")); return;
+                }
+            }
             if (OfflineAds.Scenario == "unavailable" || OfflineAds.Scenario == "init-pending")
                 callback(null, new LoadAdError());
             else
@@ -115,6 +174,13 @@ namespace GoogleMobileAds.Api
                 {
                     var ad = new RewardedAd();
                     OfflineAds.Ads[id] = ad;
+                    OfflineAds.RepeatLoad[id] = () =>
+                    {
+                        callback(ad, null);
+                        OfflineAds.Stray = new RewardedAd();
+                        callback(OfflineAds.Stray, null);
+                        callback(null, new LoadAdError());
+                    };
                     callback(ad, null);
                 }
                 if (OfflineAds.Scenario == "late-load") OfflineAds.Pending.Add(Complete);
@@ -127,13 +193,25 @@ namespace GoogleMobileAds.Api
             if (!CanShowAd()) return;
             ready = false;
             earned = callback;
+            OfflineAds.LastShown = this;
             OfflineAds.Shows++;
             if (OfflineAds.Scenario == "close-then-throw")
             {
                 Close();
                 throw new InvalidOperationException("Injected exception after close.");
             }
+            if (OfflineAds.Scenario == "fail-then-throw")
+            {
+                FailPresentation();
+                throw new InvalidOperationException("Injected exception after failure.");
+            }
             if (OfflineAds.Scenario == "show-throws") throw new InvalidOperationException("Fixture show exception.");
+        }
+        public Action CaptureClose() => OnAdFullScreenContentClosed;
+        public Action CaptureFailure()
+        {
+            var captured = OnAdFullScreenContentFailed;
+            return () => captured?.Invoke(new AdError());
         }
         public void Close() => OnAdFullScreenContentClosed?.Invoke();
         // The installed managed SDK clears the callback after (not before) a normal return.

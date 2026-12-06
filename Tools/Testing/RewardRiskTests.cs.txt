@@ -12,6 +12,7 @@ using UnityEditor.Events;
 public sealed class RewardRiskTests : RiskFixture
 {
     private Component buy, adButton;
+    private IDisposable fixtureAds;
     private Type Boundary => GameType("OfflineAds");
     private int Count(string name) => (int)Boundary.GetField(name).GetValue(null);
     private object Ad(string placement) => Boundary.GetMethod("For").Invoke(null, new object[] { placement });
@@ -33,6 +34,8 @@ public sealed class RewardRiskTests : RiskFixture
     {
         // Unity does not call OnDestroy for a fixture that has never been active.
         if (ui != null) (Read<object>(ui, "ads") as IDisposable)?.Dispose();
+        fixtureAds?.Dispose();
+        fixtureAds = null;
         Boundary.GetMethod("Reset").Invoke(null, null);
     }
 
@@ -53,7 +56,8 @@ public sealed class RewardRiskTests : RiskFixture
             foreach (var placement in new[] { "Spear", "Arrow", "Coin", "Health" })
                 LogAssert.Expect(LogType.Error, $"Ad load failed for {placement}.");
         }
-        Call(ui, "InitializeShop", Activator.CreateInstance(GameType("AdMobRewardedAdProvider")));
+        fixtureAds = (IDisposable)FromBoundary("CreateProvider");
+        Call(ui, "InitializeShop", fixtureAds);
     }
     private void PersistentBuy()
     {
@@ -602,6 +606,294 @@ public sealed class RewardRiskTests : RiskFixture
         Call(ui, "GetArrowByAd");
         Call(Ad("Arrow"), "DeliverEarned");
         Assert.That(Read<int>(manager, "arrowCount"), Is.EqualTo(5));
+    }
+
+    private object FromBoundary(string method, params object[] args) => Boundary.GetMethod(method).Invoke(null, args);
+    private static string Availability(object provider, string placement = "Coin")
+        => Call(provider, "GetAvailability", Enum.Parse(GameType("RewardedPlacement"), placement)).ToString();
+    private void Scenario(string value) => Boundary.GetField("Scenario").SetValue(null, value);
+    private void Advance(int milliseconds) => FromBoundary("Advance", milliseconds);
+    private static void ExpectCoinLoadError() => LogAssert.Expect(LogType.Error, "Ad load failed for Coin.");
+    private int PendingRetries => (int)FromBoundary("PendingRetries");
+    private string StatusText()
+    {
+        var label = Read<Component>(ui, "adStatusTxt");
+        return (string)label.GetType().GetProperty("text").GetValue(label);
+    }
+
+    [Test, Category("Expected")]
+    public void DuplicateTerminalCallbacksCannotReloadOrUnlockTheReplacement()
+    {
+        StartUi("ready");
+        Click(adButton).Invoke();
+        var old = CoinAd;
+        var close = (Action)Call(old, "CaptureClose");
+        var fail = (Action)Call(old, "CaptureFailure");
+        Call(old, "FailPresentation");
+        Assert.That(Count("Loads"), Is.EqualTo(5));
+        Assert.That(StatusText(), Does.Contain("gösterilemedi"));
+        Assert.That(old.GetType().GetProperty("HasSubscriptions").GetValue(old), Is.False);
+        Assert.That(old.GetType().GetProperty("DestroyCalls").GetValue(old), Is.EqualTo(1));
+        var fresh = CoinAd;
+        Click(adButton).Invoke();
+        fail();
+        close();
+        Assert.That(Count("Loads"), Is.EqualTo(5));
+        Assert.That(Availability(Provider, "Arrow"), Is.EqualTo("PresentationPending"));
+        Assert.That(Coins, Is.EqualTo(60));
+        Call(fresh, "DeliverSameCallbackTwice");
+        Assert.That(Coins, Is.EqualTo(85));
+        Call(fresh, "Close");
+        Assert.That(Count("Loads"), Is.EqualTo(6));
+    }
+
+    [Test, Category("Expected")]
+    public void FailureThenThrowRequestsOnlyOneReplacement()
+    {
+        StartUi("fail-then-throw");
+        var old = CoinAd;
+        Click(adButton).Invoke();
+        Assert.That(Count("Loads"), Is.EqualTo(5));
+        Assert.That(Availability(Provider), Is.EqualTo("Ready"));
+        Assert.That(CoinAd, Is.Not.SameAs(old));
+        Assert.That(Coins, Is.EqualTo(60));
+    }
+
+    [Test, Category("Expected")]
+    public void ShowThrowRejectsRewardButNeedsNativeEvidenceBeforeAnotherShow()
+    {
+        StartUi("show-throws");
+        var old = CoinAd;
+        Click(adButton).Invoke();
+        Assert.That(Count("Loads"), Is.EqualTo(5));
+        Assert.That(Read<object>(ui, "showingReward"), Is.Null);
+        Assert.That(Availability(Provider), Is.EqualTo("PresentationPending"));
+        Call(old, "DeliverEarned");
+        Assert.That(Coins, Is.EqualTo(60));
+        LogAssert.Expect(LogType.Error, "Rewarded ad not ready.");
+        Call(ui, "GetArrowByAd");
+        Assert.That(Count("Shows"), Is.EqualTo(1));
+        Call(old, "FailPresentation");
+        Assert.That(Count("Loads"), Is.EqualTo(5));
+        Assert.That(Availability(Provider), Is.EqualTo("Ready"));
+        Scenario("ready");
+        Click(adButton).Invoke();
+        Call(CoinAd, "DeliverEarned");
+        Assert.That(Coins, Is.EqualTo(85));
+    }
+
+    [Test, Category("Expected")]
+    public void FiveDelayedRetriesStopWithoutARequestStorm()
+    {
+        ExpectCoinLoadError();
+        StartUi("coin-fails");
+        int loads = 4;
+        foreach (var ms in new[] { 2000, 4000, 8000, 16000, 30000 })
+        {
+            Assert.That(PendingRetries, Is.EqualTo(1));
+            Assert.That(Availability(Provider), Is.EqualTo("TemporarilyUnavailable"));
+            Advance(ms - 1);
+            Assert.That(Count("Loads"), Is.EqualTo(loads));
+            ExpectCoinLoadError();
+            Advance(1);
+            Assert.That(Count("Loads"), Is.EqualTo(++loads));
+        }
+        Assert.That(PendingRetries, Is.Zero);
+        Assert.That(Availability(Provider), Is.EqualTo("Unavailable"));
+        Advance(300000);
+        Assert.That(Count("Loads"), Is.EqualTo(9));
+    }
+
+    [Test, Category("Expected")]
+    public void SuccessfulRetryRestartsBudgetAtTwoSeconds()
+    {
+        ExpectCoinLoadError();
+        StartUi("coin-fails");
+        ExpectCoinLoadError();
+        Advance(2000);
+        Scenario("ready");
+        Advance(4000);
+        Assert.That(Availability(Provider), Is.EqualTo("Ready"));
+        Click(adButton).Invoke();
+        Scenario("coin-fails");
+        ExpectCoinLoadError();
+        Call(CoinAd, "Close");
+        Scenario("ready");
+        int before = Count("Loads");
+        Advance(1999);
+        Assert.That(Count("Loads"), Is.EqualTo(before));
+        Advance(1);
+        Assert.That(Count("Loads"), Is.EqualTo(before + 1));
+        Assert.That(Availability(Provider), Is.EqualTo("Ready"));
+    }
+
+    [TestCase("empty-coin-id", 3), TestCase("invalid-coin", 4), TestCase("missing", 0)]
+    [Category("Expected")]
+    public void PermanentConfigurationDoesNotRetry(string reason, int expectedLoads)
+    {
+        if (reason == "invalid-coin") ExpectCoinLoadError();
+        StartUi(reason);
+        Assert.That(Availability(Provider), Is.EqualTo("Unavailable"));
+        Advance(60000);
+        Assert.That(PendingRetries, Is.Zero);
+        Assert.That(Count("Loads"), Is.EqualTo(expectedLoads));
+        Click(buy).Invoke();
+        Assert.That(Coins, Is.EqualTo(30));
+    }
+
+    [TestCase("foreign-domain"), TestCase("load-throws"), Category("Expected")]
+    public void UnknownDomainOrLoadExceptionCanRecover(string reason)
+    {
+        if (reason == "foreign-domain") ExpectCoinLoadError();
+        StartUi(reason);
+        Assert.That(PendingRetries, Is.EqualTo(1));
+        Scenario("ready");
+        Advance(2000);
+        Assert.That(Availability(Provider), Is.EqualTo("Ready"));
+        Assert.That(Count("Loads"), Is.EqualTo(5));
+    }
+
+    [Test, Category("Expected")]
+    public void LoadingAndOldLoadCallbacksCannotReplaceAnAd()
+    {
+        StartUi("late-load");
+        for (int i = 0; i < 2; i++)
+        {
+            Assert.That(Availability(Provider), Is.EqualTo("Loading"));
+            LogAssert.Expect(LogType.Error, "Rewarded ad not ready.");
+            Click(adButton).Invoke();
+        }
+        Assert.That(StatusText(), Does.Contain("yükleniyor"));
+        Assert.That(Count("Shows"), Is.Zero);
+        Assert.That(Count("Loads"), Is.EqualTo(4));
+        FromBoundary("FinishLoads");
+        var old = CoinAd;
+        var replay = (Action)FromBoundary("CaptureOldLoad", "Coin");
+        Click(adButton).Invoke();
+        Scenario("ready");
+        Call(old, "Close");
+        var fresh = CoinAd;
+        replay();
+        Assert.That(Count("Loads"), Is.EqualTo(5));
+        Assert.That(PendingRetries, Is.Zero);
+        var stray = Boundary.GetField("Stray").GetValue(null);
+        Assert.That(stray.GetType().GetProperty("DestroyCalls").GetValue(stray), Is.EqualTo(1));
+        Assert.That(old.GetType().GetProperty("DestroyCalls").GetValue(old), Is.Zero);
+        Assert.That(Availability(Provider), Is.EqualTo("Ready"));
+        Click(adButton).Invoke();
+        Call(fresh, "DeliverEarned");
+        Call(old, "DeliverEarned");
+        Assert.That(Coins, Is.EqualTo(110));
+    }
+
+    [Test, Category("Expected")]
+    public void DisposalCancelsPendingDelay()
+    {
+        ExpectCoinLoadError();
+        StartUi("coin-fails");
+        Assert.That(PendingRetries, Is.EqualTo(1));
+        ((IDisposable)Provider).Dispose();
+        Assert.That(PendingRetries, Is.Zero);
+        Advance(60000);
+        Assert.That(Count("Loads"), Is.EqualTo(4));
+        Assert.That(Availability(Provider), Is.EqualTo("Unavailable"));
+    }
+
+    [Test, Category("Expected")]
+    public void MissingTerminalKeepsNativeGateAcrossUiTeardown()
+    {
+        ui.gameObject.SetActive(true);
+        StartUi("ready");
+        Click(adButton).Invoke();
+        var held = CoinAd;
+        Advance(300000);
+        LogAssert.Expect(LogType.Error, "Rewarded ad not ready.");
+        Call(ui, "GetArrowByAd");
+        Assert.That(StatusText(), Does.Contain("bitişi bekleniyor"));
+        Assert.That(Coins, Is.EqualTo(60));
+        UnityEngine.Object.DestroyImmediate(ui.gameObject);
+        var next = FromBoundary("CreateProvider");
+        try
+        {
+            Call(next, "Initialize");
+            Assert.That(Availability(next), Is.EqualTo("PresentationPending"));
+            var outcomes = (System.Collections.Generic.List<string>)FromBoundary("Observe", next, "Arrow");
+            Assert.That(outcomes, Is.EqualTo(new[] { "Unavailable" }));
+            Assert.That(Count("Shows"), Is.EqualTo(1));
+            Call(held, "DeliverEarned");
+            Assert.That(Coins, Is.EqualTo(60));
+            int before = Count("Loads");
+            Call(held, "Close");
+            Assert.That(Count("Loads"), Is.EqualTo(before));
+            Assert.That(held.GetType().GetProperty("DestroyCalls").GetValue(held), Is.EqualTo(1));
+            Assert.That(Availability(next), Is.EqualTo("Ready"));
+        }
+        finally { ((IDisposable)next).Dispose(); }
+    }
+
+    [UnityTest, Category("Expected")]
+    public IEnumerator ProductionDelayRunsWithPausedGameTime()
+    {
+        Time.timeScale = 0;
+        Scenario("coin-fails");
+        ExpectCoinLoadError();
+        Call(ui, "InitializeShop", Activator.CreateInstance(GameType("AdMobRewardedAdProvider")));
+        Assert.That(Availability(Provider), Is.EqualTo("TemporarilyUnavailable"));
+        Scenario("ready");
+        double end = Time.realtimeSinceStartupAsDouble + 8;
+        while (Count("Loads") == 4 && Time.realtimeSinceStartupAsDouble < end) yield return null;
+        Assert.That(Time.timeScale, Is.Zero);
+        Assert.That(Count("Loads"), Is.EqualTo(5));
+        Assert.That(Availability(Provider), Is.EqualTo("Ready"));
+    }
+
+    [Test, Category("Expected")]
+    public void RetryStatusWithMissingLabelLeavesShopUsable()
+    {
+        ExpectCoinLoadError();
+        StartUi("coin-fails");
+        LogAssert.Expect(LogType.Error, "Rewarded ad not ready.");
+        Click(adButton).Invoke();
+        Assert.That(StatusText(), Does.Contain("Yeniden denenecek"));
+        Put(ui, "adStatusTxt", null);
+        LogAssert.Expect(LogType.Error, "Rewarded ad not ready.");
+        Click(adButton).Invoke();
+        Assert.That(Read<string>(ui, "fallbackAdMessage"), Does.Contain("Yeniden denenecek"));
+        Click(buy).Invoke();
+        Assert.That(Coins, Is.EqualTo(30));
+        Assert.That(Count("Shows"), Is.Zero);
+    }
+
+    [Test, Category("Expected")]
+    public void WaitingForTerminalDoesNotExpireALateEarn()
+    {
+        StartUi("ready");
+        Click(adButton).Invoke();
+        var held = CoinAd;
+        Advance(600000);
+        Assert.That(Coins, Is.EqualTo(60));
+        Assert.That(Availability(Provider, "Health"), Is.EqualTo("PresentationPending"));
+        Call(held, "DeliverSameCallbackTwice");
+        Assert.That(Coins, Is.EqualTo(85));
+        Assert.That(Availability(Provider, "Arrow"), Is.EqualTo("PresentationPending"));
+        Call(held, "Close");
+        Assert.That(Availability(Provider), Is.EqualTo("Ready"));
+    }
+
+    [Test, Category("Expected")]
+    public void CleanupExceptionDoesNotPreventReplacementOrOtherSlotDisposal()
+    {
+        StartUi("destroy-throws");
+        Click(adButton).Invoke();
+        var failed = CoinAd;
+        Call(failed, "FailPresentation");
+        Assert.That(Coins, Is.EqualTo(60));
+        Assert.That(Count("Loads"), Is.EqualTo(5));
+        Assert.That(Availability(Provider), Is.EqualTo("Ready"));
+        var slots = new[] { CoinAd, Ad("Spear"), Ad("Arrow"), Ad("Health") };
+        Assert.DoesNotThrow(() => ((IDisposable)Provider).Dispose());
+        foreach (var ad in slots)
+            Assert.That(ad.GetType().GetProperty("DestroyCalls").GetValue(ad), Is.EqualTo(1));
     }
 }
 #endif

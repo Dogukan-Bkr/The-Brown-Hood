@@ -51,3 +51,14 @@ No new failures appeared among the 70 previous cases. Eleven added cases passed.
 | A3 recovery | Open | PresentationFailureRequestsReplacementLikeClose still observes four loads against five expected. Failure releases the display gate. No replacement or retry policy has been introduced. |
 
 The managed adapter can deliver an already queued callback after a native handle is retired. Native mediation may drop an event before it reaches managed code. Session changes and teardown discard unpaid rewards under the level-local policy. Keep the native timing and cross-session compensation risks open for device validation and product decisions. The eight existing combat, death, checkpoint and jump failures remain tracked in the previous tables.
+
+## Phase 4.4 advertising status
+
+| Issue | Result | Remaining limit |
+| --- | --- | --- |
+| A3 presentation failure | Resolved in offline tests. The same expectation observed 4 loads before the fix and 5 afterwards. A duplicate terminal event or synchronous failure followed by an exception requests a single replacement. | An ambiguous throw releases the reward transaction, while another native show requires an actual terminal event. |
+| E2 slot recovery | One outstanding load or retry per slot, finite real-time backoff, permanent-error handling, disposal and stale-callback isolation are covered offline. Missing status labels have a shop-only fallback. | A silent load can remain Loading. Exhausted slots need a fresh provider. Device layout and real mediation are pending. |
+| Missing native terminal event | Another provider cannot overlap the unconfirmed presentation. A genuine late terminal event releases the gate. A late earned confirmation can still settle a valid live transaction. | Without that terminal event, ads can remain blocked for the process lifetime. Ordinary purchases remain available. |
+| Late earned reward | Phase 4.3 duplicate and owner checks stay in place. | Callbacks lost before managed delivery or after owner disposal have no durable compensation. |
+
+The eight remaining failing expectations concern combat, death, checkpoints and double jump. See [Testing](TESTING.md) for the comparison against all 99 Phase 4.3 cases.

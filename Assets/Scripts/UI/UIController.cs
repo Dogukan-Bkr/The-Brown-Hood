@@ -37,9 +37,12 @@ public class UIController : MonoBehaviour
 
     private IRewardedAdProvider ads;
     private RewardTransaction showingReward;
+    private string fallbackAdMessage;
+    private double fallbackAdMessageUntil;
 
     private void Awake()
     {
+        useGUILayout = false;
         instance = this;
     }
 
@@ -114,19 +117,23 @@ public class UIController : MonoBehaviour
 
     private void ShowRewardedAd(RewardedPlacement placement)
     {
-        if (showingReward != null || ads == null || !ads.IsReady(placement))
+        var availability = showingReward != null ? RewardedAdAvailability.PresentationPending
+            : ads?.GetAvailability(placement) ?? RewardedAdAvailability.Unavailable;
+        if (availability != RewardedAdAvailability.Ready)
         {
-            ShowAdUnavailable();
+            ShowAdUnavailable(availability);
             return;
         }
 
         var transaction = RewardTransaction.TryBegin(this, placement);
         if (transaction == null)
         {
-            ShowAdUnavailable();
+            ShowAdUnavailable(GameManager.instance != null && GameManager.instance.ShowingReward != null
+                ? RewardedAdAvailability.PresentationPending : RewardedAdAvailability.Unavailable);
             return;
         }
 
+        SetAdStatus("Reklam sonucu bekleniyor.");
         showingReward = transaction;
         try
         {
@@ -151,8 +158,9 @@ public class UIController : MonoBehaviour
         if (this == null || showingReward != transaction) return;
         showingReward = null;
 
-        if (outcome == RewardedAdOutcome.Unavailable) ShowAdUnavailable();
-        else if (outcome == RewardedAdOutcome.Failed) SetAdUnavailableText();
+        if (outcome == RewardedAdOutcome.Unavailable) ShowAdUnavailable(RewardedAdAvailability.Unavailable);
+        else if (outcome == RewardedAdOutcome.Failed) SetAdStatus("Reklam gösterilemedi. Lütfen daha sonra tekrar deneyin.");
+        else SetAdStatus(null);
     }
 
     private void RefreshRewardHud(RewardedPlacement placement)
@@ -172,16 +180,42 @@ public class UIController : MonoBehaviour
         }
     }
 
-    private void ShowAdUnavailable()
+    private void ShowAdUnavailable(RewardedAdAvailability availability)
     {
         Debug.LogError("Rewarded ad not ready.");
-        SetAdUnavailableText();
+        SetAdStatus(availability switch
+        {
+            RewardedAdAvailability.Loading => "Reklam yükleniyor.",
+            RewardedAdAvailability.TemporarilyUnavailable => "Reklam geçici olarak kullanılamıyor. Yeniden denenecek.",
+            RewardedAdAvailability.PresentationPending => "Önceki reklamın bitişi bekleniyor.",
+            _ => "Reklam şu anda kullanılamıyor."
+        });
     }
 
-    private void SetAdUnavailableText()
+    private void SetAdStatus(string message)
     {
         if (adStatusTxt != null)
-            adStatusTxt.text = "Reklam yüklenmedi, lütfen daha sonra tekrar deneyin.";
+        {
+            adStatusTxt.text = message ?? string.Empty;
+            return;
+        }
+
+        // The shipping shop prefab has no assigned status label.
+        fallbackAdMessage = message;
+        fallbackAdMessageUntil = Time.realtimeSinceStartupAsDouble + 5;
+    }
+
+    private void OnGUI()
+    {
+        if (fallbackAdMessage == null || Time.realtimeSinceStartupAsDouble >= fallbackAdMessageUntil) return;
+        if (!(blacksmithPanel != null && blacksmithPanel.activeInHierarchy) &&
+            !(tentPanel != null && tentPanel.activeInHierarchy)) return;
+
+        // A repaint-only, non-interactive notice leaves the shop buttons usable.
+        if (Event.current.type != EventType.Repaint) return;
+        var safe = Screen.safeArea;
+        float width = Mathf.Min(safe.width, 440);
+        GUI.Box(new Rect(safe.center.x - width / 2, Screen.height - safe.yMax + 6, width, 34), fallbackAdMessage);
     }
 
     public void UpdateUI()
