@@ -81,3 +81,11 @@ ArrowController or SpearProjectile -> per-projectile hasHit -> nearest IDamageab
 An accepted button-armed attack begins a swing. Each overlap uses the receiver component as the identity. Different receivers under one parent remain independent. An untagged child collider may inherit its receiver's accepted target tag. Tagged colliders retain their own target filter. The hit set is updated before damage callbacks. Cooldown completion and weapon cancellation clear the set. Every separately accepted combo step starts another set of hits. A sword trigger can hit a target that the overlap missed while the swing is active. The single-player fallback for a detached sword hitbox uses the existing sword instance.
 
 Projectiles keep their own first-contact guard, sticking and destruction timing. The Player prefab references ThrowableArrow and ThrowableSpear, both carrying SpearProjectile with different serialized damage. Enemy attacks against the player remain owned by the enemy controllers.
+
+## Phase 4.6 death and respawn
+
+PlayerHealthController owns synchronous respawn. It captures the lethal position and claims the transition before notifying the HUD, playing damage feedback or restoring health. Damage and public death entry points ignore re-entry until the checkpoint or start position, HP and HUD have been restored. PlayerMovementController exposes the transition to input and closes it before the call returns. A later lethal hit can immediately start another transition.
+
+The active animator receives its existing death trigger. The existing particle prefab spawns after 0.5 scaled seconds at the captured position. Its absence skips only the visual. The movement controller clears inputs, knockback, dash, climbing and location contacts. Weapon or ladder locks release their physics restrictions. Weapon choice and spent cooldowns persist. Sword and spear reuse the disable-time cancellation path, including the hit set and pending recovery. A bow wind-up is cancellable before release. Projectiles already in flight keep their normal lifetime.
+
+Checkpoint selection, checkpoint health and the resource session retain their existing owners. Health rewards still require the same health component and reward session.

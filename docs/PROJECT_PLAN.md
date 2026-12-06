@@ -31,3 +31,7 @@ The Android adapter now replaces failed presentations and retries recoverable lo
 ## Phase 4.5 checkpoint
 
 Use IDamageable on the component that owns health when adding enemies. Keep accepted tags and collider ownership explicit. Verify actual animation timing, cancellation during weapon switching, and both projectile prefab assignments during the platform pass. Profile overlap arrays and receiver lookup with representative enemy counts before planning Survival Arena optimizations.
+
+## Phase 4.6 checkpoint
+
+Carry the synchronous death/respawn and interrupted-attack cases into Phase 4.7. Keep checkpoint validity at the world origin as its own change. Preserve the existing half-health rule and the Phase 4.5 device checks.

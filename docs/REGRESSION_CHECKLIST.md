@@ -38,3 +38,10 @@ Use the accepted Phase 3.5 evidence and record a fresh result for each candidate
 - [ ] Check multiple sibling receivers, untagged child colliders, cancellation, repeated attack events and separate combo steps.
 - [ ] Confirm one projectile stops on its first eligible contact and two projectiles can damage independently.
 - [ ] In a player build, exercise weapon switching mid-swing, animated combos, both throwable prefabs, player contact damage and death effects. Record actual prefab overrides and device timing.
+
+## Phase 4.6 death checks
+
+- [ ] At a nonzero checkpoint, take a lethal hit elsewhere. Check stored HP, immediate return of control and one delayed particle effect at the hit.
+- [ ] Repeat a death, interrupt sword/spear attacks and bow wind-up, then move and attack again. Confirm already released projectiles continue.
+- [ ] On device, die while climbing, dashing and in each weapon animation. Check input responsiveness, physics, active animator and particle visibility at normal and paused game speed.
+- [ ] Verify a missing effect leaves respawn usable, and that reward/shop ownership and the known origin-checkpoint case retain their documented behavior.

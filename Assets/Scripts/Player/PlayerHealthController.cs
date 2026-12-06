@@ -4,6 +4,7 @@ using TMPro;
 public class PlayerHealthController : MonoBehaviour
 {
     public static PlayerHealthController instance;
+    private bool respawning;
     public int maxHP, currentHP;
 
     [Header("Damage Display")]
@@ -45,22 +46,19 @@ public class PlayerHealthController : MonoBehaviour
 
     public void TakeDamage(int damage)
     {
-        Debug.Log("Player took damage: " + damage);
+        if (respawning) return;
         currentHP -= damage;
-        UIController.instance.SetHealthSlider(currentHP, maxHP);  // UI'yi güncelle
-        // Hasar metnini göster
-        ShowDamageText(damage);
-
-        // Hasar sesi çal
-        AudioManager.instance?.PlayAudio(3); // Örneðin 3 = damage sesi
-
-        if (currentHP <= 0)
-        {
-            PlayerMovementController.instance.PlayerDead();
-            Die();  // Oyuncu öldüyse, yeniden doðmasýný saðla
-        }
+        if (currentHP <= 0) Respawn(damage);
+        else ReportDamage(damage);
     }
 
+    private void ReportDamage(int damage)
+    {
+        Debug.Log("Player took damage: " + damage);
+        if (UIController.instance != null) UIController.instance.SetHealthSlider(currentHP, maxHP);
+        ShowDamageText(damage);
+        AudioManager.instance?.PlayAudio(3);
+    }
 
     private void ShowDamageText(int damage)
     {
@@ -79,7 +77,34 @@ public class PlayerHealthController : MonoBehaviour
         }
     }
 
-    public void Die()
+    public void Die() => Respawn(null);
+
+    private void Respawn(int? lethalDamage)
+    {
+        if (respawning) return;
+        respawning = true;
+        var movement = GetComponent<PlayerMovementController>();
+        var hitPosition = transform.position;
+        try
+        {
+            try
+            {
+                if (movement != null) movement.BeginDeath(hitPosition);
+                if (lethalDamage.HasValue) ReportDamage(lethalDamage.Value);
+            }
+            finally
+            {
+                RestoreCheckpoint();
+            }
+        }
+        finally
+        {
+            if (movement != null) movement.EndDeath();
+            respawning = false;
+        }
+    }
+
+    private void RestoreCheckpoint()
     {
         if (GameManager.instance.lastCheckPointPos != Vector3.zero)
         {
@@ -94,7 +119,7 @@ public class PlayerHealthController : MonoBehaviour
             currentHP = GameManager.instance.startHP;
         }
 
-        UIController.instance.SetHealthSlider(currentHP, maxHP);  // UI'yi güncelle
+        if (UIController.instance != null) UIController.instance.SetHealthSlider(currentHP, maxHP);  // UI'yi güncelle
     }
 
     public void GetHeal()

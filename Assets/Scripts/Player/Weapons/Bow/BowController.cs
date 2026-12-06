@@ -11,6 +11,7 @@ public class BowController : MonoBehaviour
     [SerializeField] private float shootForce = 10f; // Fýrlatma kuvveti
     [SerializeField] private Animator bowAnim;
     [SerializeField] private GameObject bowPlayer;
+    private Coroutine pendingShot;
     private bool canShoot = true; // Ok fýrlatýlabilir mi?
     public bool isShooting = false; // Saldýrý durumu
 
@@ -44,19 +45,21 @@ public class BowController : MonoBehaviour
 
     public void BowShoot()
     {
+        if (PlayerMovementController.InputBlocked) return;
         if (canShoot && PlayerMovementController.instance.bowPlayer.activeSelf) // Ok fýrlatýlabilir mi kontrolü
         {
             canShoot = false; // Ok fýrlatýldýktan sonra tekrar fýrlatmayý engelle
             isShooting = true;
             PlayerMovementController.instance.StopPlayer(); // Karakteri durdur
             bowAnim.SetTrigger("attack"); // Attack animasyonunu tetikle
-            StartCoroutine(ShootArrowWithDelay(0.7f)); // 0.7 saniye sonra ok fýrlat animasyon uyuþmasý için
+            pendingShot = StartCoroutine(ShootArrowWithDelay(0.7f)); // 0.7 saniye sonra ok fýrlat animasyon uyuþmasý için
         }
     }
 
     private IEnumerator ShootArrowWithDelay(float delay)
     {
         yield return new WaitForSeconds(delay); // Belirtilen süre bekle
+        pendingShot = null;
         ShootArrow();
         AudioManager.instance?.PlayAudio(7);
         UIController.instance.DecreaseArrowCount();
@@ -66,8 +69,18 @@ public class BowController : MonoBehaviour
 
     }
 
+    internal void CancelPendingShot()
+    {
+        if (pendingShot == null) return;
+        StopCoroutine(pendingShot);
+        pendingShot = null;
+        isShooting = false;
+        canShoot = true;
+    }
+
     public void ShootArrow()
     {
+        if (PlayerMovementController.InputBlocked) return;
         if (!bowPlayer.activeSelf) return; // Eðer bowPlayer aktif deðilse çýk
 
         // Oku oluþtur

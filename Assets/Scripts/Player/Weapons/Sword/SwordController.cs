@@ -26,6 +26,7 @@ public class SwordController : MonoBehaviour
 
     public void SwordAttack()
     {
+        if (PlayerMovementController.InputBlocked) return;
         // Sadece butona basýlmýþsa saldýrýyý tetikle
         if (isDashing || isAttacking || !isButtonPressed) return;
 
@@ -42,6 +43,7 @@ public class SwordController : MonoBehaviour
         }
 
         // Eðer zaman farký belirlenen süreden büyükse, komboyu sýfýrla
+        if (!isAttacking) return;
         if (currentTime - lastClickTime > comboDelay)
         {
             comboCounter = 0;
@@ -72,6 +74,7 @@ public class SwordController : MonoBehaviour
 
     public void OnAttackButtonPressed()
     {
+        if (PlayerMovementController.InputBlocked) return;
         // Butona basýldýðýnda saldýrý tetiklensin
         isButtonPressed = true;
     }
@@ -94,7 +97,9 @@ public class SwordController : MonoBehaviour
 
     public int DetermineDamage(Collider2D enemy) => MeleeHits.IsTarget(enemy.gameObject) ? damage : 0;
 
-    private void OnDisable()
+    private void OnDisable() => CancelAttack();
+
+    internal void CancelAttack()
     {
         if (recovery != null) StopCoroutine(recovery);
         recovery = null;
@@ -102,7 +107,7 @@ public class SwordController : MonoBehaviour
         isButtonPressed = false;
         bool wasAttacking = isAttacking;
         isAttacking = false;
-        if (wasAttacking && PlayerMovementController.instance != null &&
+        if (wasAttacking && !PlayerMovementController.InputBlocked && PlayerMovementController.instance != null &&
             PlayerMovementController.instance.gameObject.activeInHierarchy)
             PlayerMovementController.instance.ResumeMovement();
     }

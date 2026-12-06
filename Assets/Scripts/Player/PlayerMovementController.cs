@@ -6,7 +6,8 @@ using UnityEngine.UI;
 public class PlayerMovementController : MonoBehaviour
 {
     public static PlayerMovementController instance;
-    bool isDead;
+    private bool isDead;
+    internal static bool InputBlocked => instance != null && instance.isDead;
     public GameObject normalPlayer, swordPlayer, spearPlayer, bowPlayer;
     public WeaponType currentWeapon = WeaponType.None;
     // UI panelleri
@@ -121,6 +122,7 @@ public class PlayerMovementController : MonoBehaviour
 
     void Update()
     {
+        if (isDead) return;
         
         if (backLeashCounter <= 0) // Geri itilme süresi dolduysa normal hareketi çalýþtýr
         {
@@ -263,6 +265,7 @@ public class PlayerMovementController : MonoBehaviour
 
     public void OnSwordButtonClick()
     {
+        if (isDead) return;
         if (GameManager.instance != null && !isClimbing && !isDashing && weaponSwitchTime <= 0 && qTime <= 0)
         {
             // Saldýrý sýrasýnda silah deðiþtirmeyi engelle
@@ -285,6 +288,7 @@ public class PlayerMovementController : MonoBehaviour
     // Mýzrak butonuna basýldýðýnda
     public void OnSpearButtonClick()
     {
+        if (isDead) return;
         if (GameManager.instance != null && !isClimbing && !isDashing && weaponSwitchTime <= 0 && qTime <= 0)
         {
             // Saldýrý sýrasýnda silah deðiþtirmeyi engelle
@@ -307,6 +311,7 @@ public class PlayerMovementController : MonoBehaviour
     // Yay butonuna basýldýðýnda
     public void OnBowButtonClick()
     {
+        if (isDead) return;
         if (GameManager.instance != null && !isClimbing && !isDashing && weaponSwitchTime <= 0 && qTime <= 0)
         {
             // Saldýrý sýrasýnda silah deðiþtirmeyi engelle
@@ -357,6 +362,7 @@ public class PlayerMovementController : MonoBehaviour
     // Silah saldýrýsý
     void HandleWeaponAttack()
     {
+        if (isDead) return;
         if (SwordController.instance != null && currentWeapon == WeaponType.Sword)
         {
             SwordController.instance.SwordAttack();
@@ -370,6 +376,7 @@ public class PlayerMovementController : MonoBehaviour
     // Varsayýlan silah ayarlarý (Kýlýç)
     public void DefaultWeapon()
     {
+        if (isDead) return;
         SetActiveWeapon(WeaponType.Sword);
     }
 
@@ -394,8 +401,8 @@ public class PlayerMovementController : MonoBehaviour
                 bowAnim.SetFloat("speed", speedValue);
         }
     }
-    public void MoveLeft() { moveInput = -1f; }
-    public void MoveRight() { moveInput = 1f; }
+    public void MoveLeft() { if (!isDead) moveInput = -1f; }
+    public void MoveRight() { if (!isDead) moveInput = 1f; }
     public void StopMoving() { moveInput = 0f; }
     // Karakterin yönünü deðiþtirir
     void CheckMoveDirection()
@@ -415,6 +422,7 @@ public class PlayerMovementController : MonoBehaviour
     // Zýplama fonksiyonu
     public void SetJumpButtonState(bool state)
     {
+        if (isDead) return;
         // Zýplama sýnýrýna ulaþýldýðýnda ve yere düþülene kadar buton devre dýþý býrakýlacak
         if (jumpCount >= maxJumps-1)
         {
@@ -430,6 +438,7 @@ public class PlayerMovementController : MonoBehaviour
 
     public void Jump()
     {
+        if (isDead) return;
         if (jumpButtonPressed && jumpCount < maxJumps) // Zýplama sayýsý maxJumps'dan küçükse zýpla
         {
             rb.linearVelocity = new Vector2(rb.linearVelocity.x, 0); // Önceki düþüþ hýzýný sýfýrla
@@ -486,6 +495,7 @@ public class PlayerMovementController : MonoBehaviour
     // Dash (Atýlma) fonksiyonu
     public void SetDashButtonState(bool state)
     {
+        if (isDead) return;
         // Butona týklanýnca çaðrýlacak, cooldown kontrolü yapýlýyor
         if (Time.time >= lastDashTime + dashCooldown)
         {
@@ -496,6 +506,7 @@ public class PlayerMovementController : MonoBehaviour
 
     public void DashButtonPressed()
     {
+        if (isDead) return;
         if (dashButtonPressed && !isDashing && Time.time >= lastDashTime + dashCooldown)
         {
             DashCheck();
@@ -559,6 +570,7 @@ public class PlayerMovementController : MonoBehaviour
     // Karakter geri itilme durumuna geçtiðinde çalýþýr
     public void BackLeash()
     {
+        if (isDead) return;
         backLeashCounter = backLeashTime; // Geri itilme zamanýný baþlat
         if (normalPlayer.activeSelf)
         {
@@ -626,6 +638,7 @@ public class PlayerMovementController : MonoBehaviour
 
     public void SetClimbButtonState(bool state)
     {
+        if (isDead) return;
         // Butona basýldýðýnda climb iþlemine baþla
         if (state && isOnLadder && qTime <= 0)
         {
@@ -639,8 +652,8 @@ public class PlayerMovementController : MonoBehaviour
     }
 
     // Dikey hareket için
-    public void MoveUp() { verticalInput = 1f; }  // Yukarý hareket
-    public void MoveDown() { verticalInput = -1f; }  // Aþaðý hareket
+    public void MoveUp() { if (!isDead) verticalInput = 1f; }  // Yukarý hareket
+    public void MoveDown() { if (!isDead) verticalInput = -1f; }  // Aþaðý hareket
     public void StopClimbing() { verticalInput = 0f; }  // Dikey hareketi durdur
 
     void Climb()
@@ -765,33 +778,55 @@ public class PlayerMovementController : MonoBehaviour
     }
     public void PlayerDead()
     {
-        isDead = true;
-        // Oyuncu öldüðünde animasyonlarý tetikle
-        if (normalPlayer.activeSelf)
-        {
-            normalAnim.SetTrigger("isDead");
-        }
-        else if (swordPlayer.activeSelf)
-        {
-            swordAnim.SetTrigger("isDead");
-        }
-        else if (spearPlayer.activeSelf)
-        {
-            spearAnim.SetTrigger("isDead");
-        }
-        else if (bowPlayer.activeSelf)
-        {
-            bowAnim.SetTrigger("isDead");
-        }
-
-        // Ölüm efektini 1 saniye sonra oluþtur
-        StartCoroutine(CreateDeathEffect());
+        var health = GetComponent<PlayerHealthController>();
+        if (health != null) health.Die();
     }
 
-    IEnumerator CreateDeathEffect()
+    internal void BeginDeath(Vector3 hitPosition)
+    {
+        isDead = true;
+        var sword = GetComponentInChildren<SwordController>(true);
+        var spear = GetComponentInChildren<SpearController>(true);
+        var bow = GetComponentInChildren<BowController>(true);
+        bool weaponLocked = (sword != null && sword.isAttacking) ||
+            (spear != null && (spear.isAttacking || spear.isAiming)) || (bow != null && bow.isShooting);
+        if (sword != null) sword.CancelAttack();
+        if (spear != null)
+        {
+            spear.CancelAttack();
+            spear.isAiming = false;
+        }
+        if (bow != null) bow.CancelPendingShot();
+
+        if (rb != null)
+        {
+            rb.linearVelocity = Vector2.zero;
+            if (weaponLocked) rb.constraints = RigidbodyConstraints2D.FreezeRotation;
+            if (weaponLocked || isClimbing || isOnLadder) rb.gravityScale = 3f;
+        }
+        moveInput = verticalInput = backLeashCounter = dashTime = 0f;
+        jumpCount = 0;
+        jumpButtonPressed = dashButtonPressed = isGrounded = false;
+        isDashing = isClimbing = isOnLadder = false;
+        isNearBlackSmith = isNearTent = false;
+        var animator = normalPlayer != null && normalPlayer.activeSelf ? normalAnim :
+            swordPlayer != null && swordPlayer.activeSelf ? swordAnim :
+            spearPlayer != null && spearPlayer.activeSelf ? spearAnim :
+            bowPlayer != null && bowPlayer.activeSelf ? bowAnim : null;
+        if (animator != null && animator.runtimeAnimatorController != null)
+        {
+            animator.SetBool("isClimbing", false);
+            animator.SetTrigger("isDead");
+        }
+        if (deathEffect != null) StartCoroutine(CreateDeathEffect(hitPosition));
+    }
+
+    internal void EndDeath() => isDead = false;
+
+    private IEnumerator CreateDeathEffect(Vector3 hitPosition)
     {
         yield return new WaitForSeconds(0.5f);
-        Instantiate(deathEffect, transform.position, Quaternion.identity);
+        if (deathEffect != null) Instantiate(deathEffect, hitPosition, Quaternion.identity);
     }
 
     public void StopPlayer()

@@ -84,3 +84,14 @@ The test boundary can replay obsolete load and terminal callbacks, distinguish A
 The targeted filter combines GameplayRiskTests.OneSwingDamagesOneEnemyOnce and GameplayRiskTests.BatOverlapAndTriggerForOneSwingShouldNotStack. Both single-collider controls passed before the fix. The three failure cases each observed 60 HP against the 80 HP expectation. All five targeted cases passed afterwards with the original assertions.
 
 The full sandbox run recorded 28/28 Edit Mode and 91/96 Play Mode passes, with zero skips. Eight new Play Mode cases cover multiple sibling receivers with child hurtboxes, a new swing after cancellation, inactive and missing receivers, independent projectiles and a target reached by trigger alone. The overlap tests use actual Physics2D queries. The bat stacking test waits for fixed updates and delivers a physics trigger. The independent projectile and trigger-only tests call production callbacks directly. The remaining five failures concern respawn, checkpoint, death effect and jump behavior.
+
+## Phase 4.6 death verification
+
+Run the existing sandbox preflight, Edit Mode and Play Mode commands. The targeted Play Mode filter selects GameplayRiskTests.RespawnClearsDeadFlag and GameplayRiskTests.DeathEffectAppearsAtLethalHitPosition. Both failed before the change and passed afterwards with their original assertions.
+
+| Final run | Total | Passed | Failed | Skipped |
+| --- | ---: | ---: | ---: | ---: |
+| Edit Mode | 28 | 28 | 0 | 0 |
+| Play Mode | 102 | 99 | 3 | 0 |
+
+The former DeadFlagDoesNotGateMovementOrArmedAttack characterization now runs as RespawnRestoresMovementAndArmedAttack. It still checks velocity and enemy health. Its post-respawn flag expectation follows the new D1 contract. A separate re-entry case observes the flag inside a real slider notification, requests damage/death again, attempts to arm controls, and counts effect clones. The other additions cover interrupted sword and spear swings, cancellation of a pending bow shot, nonlethal damage and movement recovery without an effect. Six added cases passed. All 124 baseline cases were accounted for after the explicit rename. The three remaining failures are the origin checkpoint and two second-jump inputs.

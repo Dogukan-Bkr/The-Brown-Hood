@@ -52,6 +52,7 @@ public class SpearController : MonoBehaviour
 
     public void SpearShoot()
     {
+        if (PlayerMovementController.InputBlocked) return;
         if (canThrow && spearPlayer.activeSelf && GameManager.instance.spearCount >= 2)
         {
             ThrowSpear();
@@ -64,11 +65,13 @@ public class SpearController : MonoBehaviour
 
     public void OnAttackButtonPressed()
     {
+        if (PlayerMovementController.InputBlocked) return;
         // Butona basýldýðýnda saldýrý tetiklensin
         isButtonPressed = true;
     }
     public void SpearAttack()
     {
+        if (PlayerMovementController.InputBlocked) return;
         if (isDashing || isAiming || isAttacking || !isButtonPressed) return;
 
 
@@ -85,6 +88,7 @@ public class SpearController : MonoBehaviour
         }
 
         // Eðer zaman farký belirlenen süreden büyükse, komboyu sýfýrla
+        if (!isAttacking) return;
         if (currentTime - lastClickTime > comboDelay)
         {
             comboCounter = 0;
@@ -131,6 +135,7 @@ public class SpearController : MonoBehaviour
 
     public void ThrowSpear()
     {
+        if (PlayerMovementController.InputBlocked) return;
         // Mýzraðý oluþtur
         GameObject spear = Instantiate(spearPrefab, throwPoint.position, Quaternion.identity);
         Rigidbody2D rb = spear.GetComponent<Rigidbody2D>();
@@ -173,7 +178,9 @@ public class SpearController : MonoBehaviour
 
     public int DetermineDamage(Collider2D enemy) => MeleeHits.IsTarget(enemy.gameObject) ? damage : 0;
 
-    private void OnDisable()
+    private void OnDisable() => CancelAttack();
+
+    internal void CancelAttack()
     {
         if (recovery != null) StopCoroutine(recovery);
         recovery = null;
@@ -181,7 +188,7 @@ public class SpearController : MonoBehaviour
         isButtonPressed = false;
         bool wasAttacking = isAttacking;
         isAttacking = false;
-        if (wasAttacking && !isAiming && PlayerMovementController.instance != null &&
+        if (wasAttacking && !PlayerMovementController.InputBlocked && !isAiming && PlayerMovementController.instance != null &&
             PlayerMovementController.instance.gameObject.activeInHierarchy)
             PlayerMovementController.instance.ResumeMovement();
     }

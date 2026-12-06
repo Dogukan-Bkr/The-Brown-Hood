@@ -72,3 +72,14 @@ The eight remaining failing expectations concern combat, death, checkpoints and 
 | C3 | Combo and non-piercing projectile controls pass, including two independent projectiles. | Check animation timing, weapon switching and the serialized projectile variants during a player build pass. |
 
 Spider also handles Object-tagged contact independently. Review that level-design rule before adding new contact-based damage. Respawn flag, origin checkpoint, death effect location and two jump inputs remain open.
+
+## Phase 4.6 death status
+
+| Finding | Result |
+| --- | --- |
+| D1 | Resolved in the sandbox. isDead is true during the lethal HUD callback and false after synchronous respawn. Movement and a new armed attack work after return. |
+| D4 | Resolved in the sandbox. Death at (3,0,0) followed by respawn at (0,4,0) creates one delayed effect at the captured hit position. |
+| D2 | Existing design. Activation stores half the current HP, rounded down with a minimum of one. |
+| D3 | Open for Phase 4.7. A checkpoint at zero still falls back to the level start. |
+
+Both second-jump expectations remain open for Phase 4.8. Check the death animation and particle presentation on devices along with the existing Phase 4.5 checklist.
