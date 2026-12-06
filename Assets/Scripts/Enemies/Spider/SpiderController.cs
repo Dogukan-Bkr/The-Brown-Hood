@@ -3,7 +3,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-public class SpiderController : MonoBehaviour
+public class SpiderController : MonoBehaviour, IDamageable
 {
     [SerializeField] private Transform[] positions;
     [SerializeField] private Slider healthSlider;

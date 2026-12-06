@@ -4,7 +4,6 @@ using UnityEngine;
 public class ArrowController : MonoBehaviour
 {
     
-    private int miss = 0; 
     private bool hasHit = false; // Ok bir þeye çarptý mý?
 
     private void Start()
@@ -16,48 +15,17 @@ public class ArrowController : MonoBehaviour
     private void OnTriggerEnter2D(Collider2D collision)
     {
         if (hasHit) return; // Zaten çarpmýþsa tekrar çalýþtýrma
-        if (collision.CompareTag("EnemySpider") || collision.CompareTag("Bat") || collision.CompareTag("Object") || collision.CompareTag("Boar") || collision.CompareTag("Bee"))
+        var receiver = MeleeHits.Resolve(collision);
+        if (receiver != null || MeleeHits.IsTarget(collision.gameObject))
         {
             hasHit = true;
 
             // Hasar ver
-            int damage = DetermineDamage(collision);
-            collision.GetComponent<SpiderController>()?.TakeDamage(damage);
-            collision.GetComponent<BatController>()?.TakeDamage(damage);
-            collision.GetComponent<BeeController>()?.TakeDamage(damage);
-            collision.GetComponent<BoarController>()?.TakeDamage(damage);
-            collision.GetComponent<BoxController>()?.TakeDamage(damage);
-            collision.GetComponent<DummyController>()?.TakeDamage(damage);
+            receiver?.TakeDamage(BowController.instance.attackDamage);
 
             // Oku sapla ve yok et
             StartCoroutine(DestroyArrow());
         }
-    }
-
-    private int DetermineDamage(Collider2D enemy)
-    {
-        if (enemy.CompareTag("EnemySpider"))
-        {
-            return BowController.instance.attackDamage;
-        }
-        else if (enemy.CompareTag("Bat"))
-        {
-            return BowController.instance.attackDamage;
-        }
-        else if (enemy.CompareTag("Bee"))
-        {
-            return BowController.instance.attackDamage;
-        }
-        else if (enemy.CompareTag("Boar"))
-        {
-            return BowController.instance.attackDamage;
-        }
-        else if (enemy.CompareTag("Object"))
-        {
-            return BowController.instance.attackDamage;
-        }
-
-        return miss; // Varsayýlan hasar deðeri
     }
 
     private IEnumerator DestroyArrow()

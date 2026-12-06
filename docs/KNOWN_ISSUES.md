@@ -62,3 +62,13 @@ The managed adapter can deliver an already queued callback after a native handle
 | Late earned reward | Phase 4.3 duplicate and owner checks stay in place. | Callbacks lost before managed delivery or after owner disposal have no durable compensation. |
 
 The eight remaining failing expectations concern combat, death, checkpoints and double jump. See [Testing](TESTING.md) for the comparison against all 99 Phase 4.3 cases.
+
+## Phase 4.5 combat status
+
+| Finding | Result | Integration limit |
+| --- | --- | --- |
+| C1 | Resolved in offline Physics2D tests. One or multiple colliders on one receiver now produce one hit. Two sibling receivers each take damage. | The inspected enemy prefabs each have one root BoxCollider2D. |
+| C2 | Resolved for an active sword swing. The overlap and a subsequent physical trigger keep a 100-HP bat at 80 HP. A trigger can still damage another target during the swing. | The base Player sword attack point has a tag and Transform but lacks a collider. The test deliberately adds a trigger. Shipping incidence was not measured. |
+| C3 | Combo and non-piercing projectile controls pass, including two independent projectiles. | Check animation timing, weapon switching and the serialized projectile variants during a player build pass. |
+
+Spider also handles Object-tagged contact independently. Review that level-design rule before adding new contact-based damage. Respawn flag, origin checkpoint, death effect location and two jump inputs remain open.

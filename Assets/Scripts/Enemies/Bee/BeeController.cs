@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 
-public class BeeController : MonoBehaviour
+public class BeeController : MonoBehaviour, IDamageable
 {
     [SerializeField] private float speed;
     [SerializeField] private float attackSpeed;
@@ -138,8 +138,8 @@ public class BeeController : MonoBehaviour
 
         if (collision.gameObject.CompareTag("SwordDamageBox"))
         {
-            int damage = SwordController.instance.damage; // SwordController'dan hasar deðerini al
-            TakeDamage(damage);
+            var sword = collision.GetComponentInParent<SwordController>() ?? SwordController.instance;
+            if (sword != null) sword.HitFromTrigger(this);
         }
     }
 

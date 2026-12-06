@@ -10,7 +10,8 @@ public class SwordController : MonoBehaviour
     [SerializeField] private SpriteRenderer swordSprite;
     [SerializeField] private GameObject swordPlayer;
     [SerializeField] public int damage = 20; // Varsayýlan hasar deðeri
-    private int miss = 0;
+    private readonly MeleeHits hits = new();
+    private Coroutine recovery;
     private bool isDashing = false; // Þu an dash yapýlýyor mu?
     public bool isAttacking = false; // Saldýrý durumu
     private bool isButtonPressed = false; // Butona basýldýðýný kontrol etmek için
@@ -29,19 +30,15 @@ public class SwordController : MonoBehaviour
         if (isDashing || isAttacking || !isButtonPressed) return;
 
         isButtonPressed = false;  // Saldýrý bir kez yapýldýktan sonra buton tekrar kullanýlabilir
+        hits.Clear();
         isAttacking = true;
         PlayerMovementController.instance.StopPlayer(); // Karakteri durdur
         float currentTime = Time.time;
         Collider2D[] hitEnemies = Physics2D.OverlapCircleAll(attackPoint.transform.position, radius);
         for (int i = 0; i < hitEnemies.Length; i++)
         {
-            int damage = DetermineDamage(hitEnemies[i]);
-            hitEnemies[i].GetComponent<SpiderController>()?.TakeDamage(damage);
-            hitEnemies[i].GetComponent<BatController>()?.TakeDamage(damage);
-            hitEnemies[i].GetComponent<BeeController>()?.TakeDamage(damage);
-            hitEnemies[i].GetComponent<BoarController>()?.TakeDamage(damage);
-            hitEnemies[i].GetComponent<BoxController>()?.TakeDamage(damage);
-            hitEnemies[i].GetComponent<DummyController>()?.TakeDamage(damage);
+            if (!isAttacking) return;
+            hits.Apply(MeleeHits.Resolve(hitEnemies[i]), damage);
         }
 
         // Eðer zaman farký belirlenen süreden büyükse, komboyu sýfýrla
@@ -70,7 +67,7 @@ public class SwordController : MonoBehaviour
         }
 
         lastClickTime = currentTime; // Son týklama zamanýný güncelle
-        StartCoroutine(ResetAttackState());
+        if (isAttacking) recovery = StartCoroutine(ResetAttackState());
     }
 
     public void OnAttackButtonPressed()
@@ -89,19 +86,30 @@ public class SwordController : MonoBehaviour
         }
 
         yield return new WaitForSeconds(cooldownTime); // Bekleme süresi
+        hits.Clear();
+        recovery = null;
         isAttacking = false;
         PlayerMovementController.instance.ResumeMovement(); // Karakterin hareketini yeniden baþlat
     }
 
-    public int DetermineDamage(Collider2D enemy)
-    {
-        if (enemy.CompareTag("EnemySpider")) return damage;
-        if (enemy.CompareTag("Bat")) return damage;
-        if (enemy.CompareTag("Bee")) return damage;
-        if (enemy.CompareTag("Boar")) return damage;
-        if (enemy.CompareTag("Object")) return damage;
+    public int DetermineDamage(Collider2D enemy) => MeleeHits.IsTarget(enemy.gameObject) ? damage : 0;
 
-        return miss;
+    private void OnDisable()
+    {
+        if (recovery != null) StopCoroutine(recovery);
+        recovery = null;
+        hits.Clear();
+        isButtonPressed = false;
+        bool wasAttacking = isAttacking;
+        isAttacking = false;
+        if (wasAttacking && PlayerMovementController.instance != null &&
+            PlayerMovementController.instance.gameObject.activeInHierarchy)
+            PlayerMovementController.instance.ResumeMovement();
+    }
+
+    internal void HitFromTrigger(IDamageable target)
+    {
+        if (isAttacking) hits.Apply(target, damage);
     }
 
     private void OnDrawGizmos()

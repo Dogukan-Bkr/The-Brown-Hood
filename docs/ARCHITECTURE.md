@@ -67,3 +67,17 @@ The slot awaits Task.Delay on Unity's synchronization context. The delay uses re
 A single native presentation reference covers Android providers across UI lifetimes. A timeout, focus change, earned callback or scene change provides insufficient evidence of native termination. A missing terminal event therefore blocks further native shows, even across provider replacement. No watchdog pays, cancels or expires an earned reward. The Phase 4.3 rule retaining at most one unconfirmed closed ad per placement still applies. Native eviction, owner disposal, a resource reset or process exit can still cost a legitimate reward.
 
 The UI distinguishes loading, scheduled recovery, unavailable, presentation failure and waiting for native completion. The shared Canvas prefab has an unassigned adStatusTxt. When that reference is absent, an open shop can paint a five-second, non-interactive message inside the screen safe area. This display timer only controls the notice. It has no effect on the native gate, retry or reward.
+
+## Phase 4.5 combat damage
+
+```text
+Player input / sword animation event
+    -> SwordController or SpearController -> per-weapon MeleeHits
+Tagged sword trigger on Bat, Bee or Box -> owning sword -> same MeleeHits
+    -> nearest IDamageable component -> existing TakeDamage(int)
+ArrowController or SpearProjectile -> per-projectile hasHit -> nearest IDamageable
+```
+
+An accepted button-armed attack begins a swing. Each overlap uses the receiver component as the identity. Different receivers under one parent remain independent. An untagged child collider may inherit its receiver's accepted target tag. Tagged colliders retain their own target filter. The hit set is updated before damage callbacks. Cooldown completion and weapon cancellation clear the set. Every separately accepted combo step starts another set of hits. A sword trigger can hit a target that the overlap missed while the swing is active. The single-player fallback for a detached sword hitbox uses the existing sword instance.
+
+Projectiles keep their own first-contact guard, sticking and destruction timing. The Player prefab references ThrowableArrow and ThrowableSpear, both carrying SpearProjectile with different serialized damage. Enemy attacks against the player remain owned by the enemy controllers.

@@ -14,7 +14,8 @@ public class SpearController : MonoBehaviour
     [SerializeField] private GameObject spearPlayer;
     [SerializeField] private float throwCooldown = 2f; // Mýzrak fýrlatma bekleme süresi
     [SerializeField] public int damage = 1; // Varsayýlan hasar deðeri
-    private int miss = 0;
+    private readonly MeleeHits hits = new();
+    private Coroutine recovery;
     private bool isButtonPressed = false; // Butona basýldýðýný kontrol etmek için
     private bool isDashing = false; // Þu an dash yapýlýyor mu?
     public bool isAttacking = false; // Saldýrý durumu
@@ -71,6 +72,7 @@ public class SpearController : MonoBehaviour
         if (isDashing || isAiming || isAttacking || !isButtonPressed) return;
 
 
+        hits.Clear();
         isAttacking = true;
         isButtonPressed = false;
         PlayerMovementController.instance.StopPlayer(); // Karakteri durdur
@@ -78,13 +80,8 @@ public class SpearController : MonoBehaviour
         Collider2D[] hitEnemies = Physics2D.OverlapBoxAll(attackPoint.transform.position, boxSize, 0f);
         for (int i = 0; i < hitEnemies.Length; i++)
         {
-            int damage = DetermineDamage(hitEnemies[i]);
-            hitEnemies[i].GetComponent<SpiderController>()?.TakeDamage(damage);
-            hitEnemies[i].GetComponent<BatController>()?.TakeDamage(damage);
-            hitEnemies[i].GetComponent<BeeController>()?.TakeDamage(damage);
-            hitEnemies[i].GetComponent<BoarController>()?.TakeDamage(damage);
-            hitEnemies[i].GetComponent<BoxController>()?.TakeDamage(damage);
-            hitEnemies[i].GetComponent<DummyController>()?.TakeDamage(damage);
+            if (!isAttacking) return;
+            hits.Apply(MeleeHits.Resolve(hitEnemies[i]), damage);
         }
 
         // Eðer zaman farký belirlenen süreden büyükse, komboyu sýfýrla
@@ -109,7 +106,7 @@ public class SpearController : MonoBehaviour
         }
         else if (comboCounter == 3) { comboCounter = 0; }
         lastClickTime = currentTime; // Son týklama zamanýný güncelle
-        StartCoroutine(ResetAttackState());
+        if (isAttacking) recovery = StartCoroutine(ResetAttackState());
 
     }
 
@@ -123,6 +120,8 @@ public class SpearController : MonoBehaviour
         }
 
         yield return new WaitForSeconds(cooldownTime); // Bekleme süresi
+        hits.Clear();
+        recovery = null;
         isAttacking = false;
         if (!isAiming) // Eðer niþan almýyorsa hareketi yeniden baþlat
         {
@@ -172,30 +171,19 @@ public class SpearController : MonoBehaviour
         canThrow = true;
     }
 
-    public int DetermineDamage(Collider2D enemy)
-    {
-        if (enemy.CompareTag("EnemySpider"))
-        {
-            return damage;
-        }
-        else if (enemy.CompareTag("Bat"))
-        {
-            return damage;
-        }
-        else if (enemy.CompareTag("Bee"))
-        {
-            return damage;
-        }
-        else if (enemy.CompareTag("Boar"))
-        {
-            return damage;
-        }
-        else if (enemy.CompareTag("Object"))
-        {
-            return damage;
-        }
+    public int DetermineDamage(Collider2D enemy) => MeleeHits.IsTarget(enemy.gameObject) ? damage : 0;
 
-        return miss; // Varsayýlan hasar deðeri
+    private void OnDisable()
+    {
+        if (recovery != null) StopCoroutine(recovery);
+        recovery = null;
+        hits.Clear();
+        isButtonPressed = false;
+        bool wasAttacking = isAttacking;
+        isAttacking = false;
+        if (wasAttacking && !isAiming && PlayerMovementController.instance != null &&
+            PlayerMovementController.instance.gameObject.activeInHierarchy)
+            PlayerMovementController.instance.ResumeMovement();
     }
 
     private void OnDrawGizmos()

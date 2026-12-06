@@ -31,3 +31,10 @@ Use the accepted Phase 3.5 evidence and record a fresh result for each candidate
 - [ ] Withhold terminal events. Try another placement, destroy the shop and recreate its provider. Verify a late genuine close releases the native gate and a timeout or focus change cannot open a second ad.
 - [ ] During Phase 4.9 device testing, verify the optional label and the five-second fallback in both shops, screen safe areas, portrait/landscape as supported and app background/resume. Use only approved test inventory. Record observed mediation order, missing callbacks and actual native handle disposal separately.
 - [ ] Confirm WebGL and the Editor still select the null provider and continue ordinary purchases during ad outages.
+
+## Phase 4.5 combat checks
+
+- [ ] Run the two-collider sword/spear and bat overlap/trigger cases together with the single-collider controls.
+- [ ] Check multiple sibling receivers, untagged child colliders, cancellation, repeated attack events and separate combo steps.
+- [ ] Confirm one projectile stops on its first eligible contact and two projectiles can damage independently.
+- [ ] In a player build, exercise weapon switching mid-swing, animated combos, both throwable prefabs, player contact damage and death effects. Record actual prefab overrides and device timing.

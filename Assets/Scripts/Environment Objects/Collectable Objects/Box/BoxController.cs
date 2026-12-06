@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public class BoxController : MonoBehaviour
+public class BoxController : MonoBehaviour, IDamageable
 {
     [SerializeField] private GameObject boxHitEffect;
     [SerializeField] private GameObject coinPrefab;
@@ -19,8 +19,8 @@ public class BoxController : MonoBehaviour
     {
         if (collision.gameObject.CompareTag("SwordDamageBox"))
         {
-            int damage = SwordController.instance.damage; // SwordController'dan hasar deðerini al
-            TakeDamage(damage);
+            var sword = collision.GetComponentInParent<SwordController>() ?? SwordController.instance;
+            if (sword != null) sword.HitFromTrigger(this);
         }
     }
 

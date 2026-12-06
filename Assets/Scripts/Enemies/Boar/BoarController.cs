@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 
-public class BoarController : MonoBehaviour
+public class BoarController : MonoBehaviour, IDamageable
 {
     [SerializeField] private Transform[] positions;
     [SerializeField] private Slider healthSlider;

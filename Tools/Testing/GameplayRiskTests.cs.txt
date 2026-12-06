@@ -158,6 +158,103 @@ public sealed class GameplayRiskTests : RiskFixture
         Assert.That(Read<bool>(projectile, "hasHit"), Is.True);
     }
 
+    [TestCase("Sword"), TestCase("Spear"), Category("Expected")]
+    public void ChildHurtboxesIdentifyEachReceiverUnderTheSameParent(string name)
+    {
+        var group = NewObject("Enemy group");
+        group.SetActive(true);
+        var first = Enemy("Spider", 0);
+        var second = Enemy("Spider", 1);
+        first.transform.SetParent(group.transform, true);
+        second.transform.SetParent(group.transform, true);
+        for (int i = 0; i < 3; i++)
+        {
+            var child = NewObject("Untagged hurtbox");
+            child.transform.SetParent(first.transform, false);
+            child.AddComponent<BoxCollider2D>();
+            child.SetActive(true);
+        }
+        Physics2D.SyncTransforms();
+        Swing(Weapon(name), name);
+        Assert.That(Read<int>(first, "currentHealth"), Is.EqualTo(80));
+        Assert.That(Read<int>(second, "currentHealth"), Is.EqualTo(80));
+    }
+
+    [TestCase("Sword"), TestCase("Spear"), Category("Expected")]
+    public void CancellationAllowsANewSwing(string name)
+    {
+        var enemy = Enemy("Spider", 2);
+        var weapon = Weapon(name);
+        ((Behaviour)weapon).enabled = true;
+        Swing(weapon, name);
+        ((Behaviour)weapon).enabled = false;
+        Assert.That(Read<bool>(weapon, "isAttacking"), Is.False);
+        ((Behaviour)weapon).enabled = true;
+        Call(weapon, name + "Attack");
+        Assert.That(Read<int>(enemy, "currentHealth"), Is.EqualTo(80));
+        Swing(weapon, name);
+        Assert.That(Read<int>(enemy, "currentHealth"), Is.EqualTo(60));
+        ((Behaviour)weapon).enabled = false;
+    }
+
+    [Test, Category("Expected")]
+    public void MissingInactiveAndRemovedReceiversDoNotConsumeAnotherTarget()
+    {
+        var live = Enemy("Spider", 1);
+        var inactive = Enemy("Spider", 1);
+        inactive.gameObject.SetActive(false);
+        var removed = Enemy("Spider", 1);
+        UnityEngine.Object.DestroyImmediate(removed);
+        var empty = NewObject("Tagged empty collider");
+        empty.tag = "EnemySpider";
+        empty.transform.position = CombatPoint;
+        empty.AddComponent<BoxCollider2D>();
+        empty.SetActive(true);
+        Physics2D.SyncTransforms();
+        Swing(Weapon("Sword"), "Sword");
+        Assert.That(Read<int>(live, "currentHealth"), Is.EqualTo(80));
+        Assert.That(Read<int>(inactive, "currentHealth"), Is.EqualTo(100));
+    }
+
+    [TestCase("ArrowController", 8), TestCase("SpearProjectile", 5), Category("Expected")]
+    public void TwoProjectilesEachDeliverOneHitToAChild(string name, int damage)
+    {
+        var enemy = Enemy("Spider", 0);
+        var child = NewObject("Child collider");
+        child.transform.SetParent(enemy.transform, false);
+        var hurtbox = child.AddComponent<BoxCollider2D>();
+        child.SetActive(true);
+        SetSingleton("BowController", Game("BowController"));
+        for (int i = 0; i < 2; i++)
+        {
+            var go = NewObject(name);
+            var projectile = Game(name, go);
+            go.AddComponent<Rigidbody2D>();
+            var collider = go.AddComponent<BoxCollider2D>();
+            go.SetActive(true);
+            Call(projectile, "OnTriggerEnter2D", hurtbox);
+            Call(projectile, "OnTriggerEnter2D", hurtbox);
+            Assert.That(collider.enabled, Is.False);
+            Assert.That(Read<int>(enemy, "currentHealth"), Is.EqualTo(100 - damage * (i + 1)));
+        }
+    }
+
+    [Test, Category("Expected")]
+    public void SwordTriggerCanHitAnotherReceiverDuringSwing()
+    {
+        var bat = Enemy("Bat", 1);
+        bat.transform.position = CombatPoint + Vector3.right * 10;
+        var sword = Weapon("Sword");
+        Physics2D.SyncTransforms();
+        Swing(sword, "Sword");
+        var box = NewObject("Sword trigger");
+        box.tag = "SwordDamageBox";
+        var collider = box.AddComponent<BoxCollider2D>();
+        Call(bat, "OnTriggerEnter2D", collider);
+        Call(bat, "OnTriggerEnter2D", collider);
+        Assert.That(Read<int>(bat, "currentHealth"), Is.EqualTo(80));
+    }
+
     private void Checkpoint(Vector3 position)
     {
         var checkpoint = Game("CheckPointController");

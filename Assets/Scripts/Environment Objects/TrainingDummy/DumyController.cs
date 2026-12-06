@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public class DummyController : MonoBehaviour
+public class DummyController : MonoBehaviour, IDamageable
 {
     public int health = 10000000;
     public GameObject damageEffect;

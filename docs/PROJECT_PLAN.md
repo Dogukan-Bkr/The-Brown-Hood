@@ -27,3 +27,7 @@ The level resource session now owns each rewarded transaction. Fullscreen presen
 ## Phase 4.4 checkpoint
 
 The Android adapter now replaces failed presentations and retries recoverable loads within a per-placement budget. The next approved phase can use the recovery contract and the existing reward transaction tests. Keep missing native terminal events and physical-device UI/mediation checks as explicit release risks. Schedule full APK and WebGL build validation in Phase 4.9.
+
+## Phase 4.5 checkpoint
+
+Use IDamageable on the component that owns health when adding enemies. Keep accepted tags and collider ownership explicit. Verify actual animation timing, cancellation during weapon switching, and both projectile prefab assignments during the platform pass. Profile overlap arrays and receiver lookup with representative enemy counts before planning Survival Arena optimizations.

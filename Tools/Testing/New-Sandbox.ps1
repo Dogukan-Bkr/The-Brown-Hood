@@ -29,7 +29,7 @@ $gameScripts = @(
     'Advertising/RewardTransaction',
     'AudioManager/AudioManager', 'Config/ConfigData', 'GameManager/GameManager', 'UI/UIController',
     'Player/PlayerHealthController', 'Player/PlayerMovementController', 'Player/JoystickController',
-    'Player/Weapons/ShotModeController', 'Player/Weapons/Sword/SwordController',
+    'Player/Weapons/IDamageable', 'Player/Weapons/ShotModeController', 'Player/Weapons/Sword/SwordController',
     'Player/Weapons/Spear/SpearController', 'Player/Weapons/Bow/BowController',
     'Player/Weapons/Spear/ThrowSpearController', 'Player/Weapons/Bow/ArrowController',
     'Enemies/Spider/SpiderController', 'Enemies/Boar/BoarController', 'Enemies/Bee/BeeController',
