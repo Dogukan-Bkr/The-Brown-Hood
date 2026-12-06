@@ -158,10 +158,6 @@ public class PlayerMovementController : MonoBehaviour
 
             isGrounded = Physics2D.Raycast(groundCheck.position, Vector2.down, groundCheckDistance, groundLayer);
 
-            if (isGrounded)
-            {
-                jumpCount = 0; // Karakter zemine deðdiðinde zýplama hakký sýfýrlanýr
-            }
             // Butonlara olaylarý baðlayalým
             // Kýlýç butonu 
             if (swordButton != null)
@@ -419,27 +415,42 @@ public class PlayerMovementController : MonoBehaviour
         }
     }
 
-    // Zýplama fonksiyonu
+    // uGUI onClick delivers a pulse. The next movement update consumes it once.
     public void SetJumpButtonState(bool state)
     {
-        if (isDead) return;
-        // Zýplama sýnýrýna ulaþýldýðýnda ve yere düþülene kadar buton devre dýþý býrakýlacak
-        if (jumpCount >= maxJumps-1)
+        if (state && !isDead && backLeashCounter <= 0f && jumpCount < maxJumps)
+            jumpButtonPressed = true;
+    }
+
+    private void OnCollisionEnter2D(Collision2D collision) => RefreshJumpAllowance(collision);
+    private void OnCollisionStay2D(Collision2D collision) => RefreshJumpAllowance(collision);
+
+    private void RefreshJumpAllowance(Collision2D collision)
+    {
+        if (jumpCount == 0 || isDead || (groundLayer.value & (1 << collision.gameObject.layer)) == 0)
+            return;
+
+        for (int i = 0; i < collision.contactCount; i++)
         {
-            // Yere deðene kadar buton týklanamaz, buton devre dýþý býrakýlýr
-            jumpButtonPressed = false;
-        }
-        else
-        {
-            // Zýplama sýnýrýna ulaþýlmadýysa, buton aktif
-            jumpButtonPressed = state;
+            var contact = collision.GetContact(i);
+            if (contact.normal.y <= 0f) continue;
+            var velocity = rb.GetPointVelocity(contact.point);
+            if (collision.rigidbody != null)
+                velocity -= collision.rigidbody.GetPointVelocity(contact.point);
+            if (Vector2.Dot(velocity, contact.normal) <= 0.01f)
+            {
+                jumpCount = 0;
+                return;
+            }
         }
     }
 
     public void Jump()
     {
         if (isDead) return;
-        if (jumpButtonPressed && jumpCount < maxJumps) // Zýplama sayýsý maxJumps'dan küçükse zýpla
+        bool requested = jumpButtonPressed;
+        jumpButtonPressed = false;
+        if (requested && jumpCount < maxJumps) // Zýplama sayýsý maxJumps'dan küçükse zýpla
         {
             rb.linearVelocity = new Vector2(rb.linearVelocity.x, 0); // Önceki düþüþ hýzýný sýfýrla
 
@@ -447,7 +458,6 @@ public class PlayerMovementController : MonoBehaviour
             rb.AddForce(Vector2.up * jumpPower, ForceMode2D.Impulse); // Zýplama kuvveti uygula
             AudioManager.instance.PlayAudio(0); // Zýplama sesi
             jumpCount++; // Zýplama sayýsýný artýr
-            jumpButtonPressed = false; // Butonu devre dýþý býrak
         }
 
         // Daha gerçekçi bir zýplama eðrisi için ekstra fiziksel kuvvet uygula
@@ -455,18 +465,13 @@ public class PlayerMovementController : MonoBehaviour
         {
             rb.linearVelocity += Vector2.up * Physics2D.gravity.y * (fallMultiplier - 1) * Time.deltaTime;
         }
-        else if (rb.linearVelocity.y > 0 && !jumpButtonPressed)
+        else if (rb.linearVelocity.y > 0)
         {
             rb.linearVelocity += Vector2.up * Physics2D.gravity.y * (lowJumpMultiplier - 1) * Time.deltaTime;
         }
 
-        // Yere deðdiðinde zýplama sayýsýný sýfýrla ve butonu tekrar aktif et
-        if (isGrounded)
-        {
-            jumpCount = 0; // Zýplama sayýsýný sýfýrla
-            jumpButtonPressed = false; // Butonu devre dýþý býrak
-            jumpButton.interactable = true; // Zýplama butonunu tekrar aktif et
-        }
+        if (isGrounded && jumpButton != null)
+            jumpButton.interactable = true;
 
         // Animator’a zemin durumu ve zýplama kuvveti bilgisini gönder
         if (normalPlayer.activeSelf)
@@ -571,6 +576,7 @@ public class PlayerMovementController : MonoBehaviour
     public void BackLeash()
     {
         if (isDead) return;
+        jumpButtonPressed = false;
         backLeashCounter = backLeashTime; // Geri itilme zamanýný baþlat
         if (normalPlayer.activeSelf)
         {

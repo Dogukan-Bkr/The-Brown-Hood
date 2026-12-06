@@ -108,3 +108,16 @@ The original CheckpointAtOriginIsRestored test was run before and after the chan
 All 130 previous cases were present, 128 passed and D3 was the only improved result. All nine new cases passed. The two second-jump expectations remain red. Run the existing sandbox preflight and both modes. For the two targeted Play Mode cases, select GameplayRiskTests.CheckpointAtOriginIsRestored and GameplayRiskTests.PhysicsCheckpointAtOriginPreservesLethalHitEffect.
 
 The physics case simulates a local 2D scene with a dynamic player and a static trigger. Its synthetic sprite has no geometry, so the test sets the box size explicitly. With no size, the sensor bounds measured zero and the fixture failed to deliver a trigger. The marker is deactivated before the lethal hit. The assertions verify the recorded four HP, return to the origin and a single delayed effect at the hit position. Other cases call production activation and scene callbacks directly or call Start on a replacement player; these do not exercise a shipping scene load.
+
+## Phase 4.8 jump verification
+
+In a preflight-verified offline sandbox, filter Play Mode to `GameplayRiskTests.SecondJumpInputUsesDoubleJumpForce`. Both original cases expected 12. Before the fix, the grounded case produced 9 and the initially airborne case retained 2. Both passed after the fix with the same assertions. The production prefab uses impulses 13 and 10.
+
+| Final run | Cases | Passed | Failed | Skipped |
+| --- | ---: | ---: | ---: | ---: |
+| Edit Mode | 28 | 28 | 0 | 0 |
+| Play Mode | 121 | 121 | 0 | 0 |
+
+Ten new Play Mode cases cover limits 0/1/2, request coalescing, separate clicks, knockback, checkpoint respawn, dash, climbing, physical landing and walking off a platform. The last two exercise a live movement component, a dynamic body and a ground collider under automatic simulation. Input is delivered through the public gameplay callbacks. Hardware input and shipping-scene behavior remain device checks.
+
+The Edit Mode characterization now accepts a request with one of two jumps spent. The zero-used and fully-spent expectations are unchanged. The first full run recorded one fixture error: lethal damage requested audio slot 3, while the new jump fixture supplied only slot 0. The final fixture supplies both slots and keeps the original assertions.

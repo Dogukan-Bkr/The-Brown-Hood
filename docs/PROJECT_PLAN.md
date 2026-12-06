@@ -39,3 +39,7 @@ Carry the synchronous death/respawn and interrupted-attack cases into Phase 4.7.
 ## Phase 4.7 checkpoint
 
 Use the origin checkpoint and scene reset tests as regression gates for future input changes. The two second-jump expectations belong to Phase 4.8. Keep full device/build validation and the checkpoint visual scan API review in Phase 4.9. Disk persistence remains a separate Phase 6 decision.
+
+## Phase 4.8 jump stabilization
+
+Use the original M1 pair, the jump limit cases and the physical takeoff, landing and ledge cases as regression gates. Phase 4.9 still requires separate approval for full builds, actual Android touch, browser input, frame pacing and native advertising validation.

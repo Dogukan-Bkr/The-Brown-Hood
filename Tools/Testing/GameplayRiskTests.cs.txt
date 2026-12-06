@@ -560,6 +560,194 @@ public sealed class GameplayRiskTests : RiskFixture
         Assert.That(Read<int>(enemy, "currentHealth"), Is.EqualTo(80));
     }
 
+
+    private void PrepareJump()
+    {
+        var audio = Game("AudioManager");
+        ((Behaviour)audio).enabled = false;
+        var sources = new AudioSource[4]; // Jump uses slot 0; lethal damage uses slot 3.
+        Array.Fill(sources, movement.gameObject.AddComponent<AudioSource>());
+        Put(audio, "audioSources", sources);
+        SetSingleton("AudioManager", audio);
+        Put(movement, "lowJumpMultiplier", 1f);
+        Put(movement, "fallMultiplier", 1f);
+    }
+
+    private void PressJump()
+    {
+        Call(movement, "SetJumpButtonState", true);
+        Call(movement, "Jump");
+    }
+
+    [TestCase(0), TestCase(1), TestCase(2), Category("Expected")]
+    public void JumpRequestsRespectConfiguredLimitDuringGroundProbeOverlap(int limit)
+    {
+        PrepareJump();
+        Put(movement, "isGrounded", true);
+        Put(movement, "maxJumps", limit);
+        for (int used = 0; used < limit; used++)
+        {
+            PressJump();
+            Assert.That(body.linearVelocity.y, Is.EqualTo(used == 0 ? 9f : 12f).Within(.01f));
+        }
+        body.linearVelocity = Vector2.up * 2f;
+        PressJump();
+        Assert.That(body.linearVelocity.y, Is.EqualTo(2f));
+        Assert.That(Read<int>(movement, "jumpCount"), Is.EqualTo(limit));
+    }
+
+    [Test, Category("Expected")]
+    public void ClickIsConsumedOnceAcrossRepeatedUpdates()
+    {
+        PrepareJump();
+        Call(movement, "SetJumpButtonState", true);
+        Call(movement, "SetJumpButtonState", true);
+        Call(movement, "SetJumpButtonState", false);
+        Call(movement, "Jump");
+        Assert.That(body.linearVelocity.y, Is.EqualTo(9f).Within(.01f));
+        body.linearVelocity = Vector2.up * 3f;
+        Call(movement, "Jump");
+        Call(movement, "Jump");
+        Assert.That(body.linearVelocity.y, Is.EqualTo(3f));
+        Assert.That(Read<int>(movement, "jumpCount"), Is.EqualTo(1));
+        PressJump();
+        Assert.That(body.linearVelocity.y, Is.EqualTo(12f).Within(.01f));
+    }
+
+    [Test, Category("Expected")]
+    public void CheckpointRespawnDropsPendingJumpAndRestoresFirstImpulse()
+    {
+        PrepareJump();
+        Checkpoint(Vector3.right);
+        PressJump();
+        Call(movement, "SetJumpButtonState", true);
+        Call(health, "TakeDamage", 10);
+        Call(movement, "Jump");
+        Assert.That(body.linearVelocity, Is.EqualTo(Vector2.zero));
+        Assert.That(movement.transform.position, Is.EqualTo(Vector3.right));
+        Assert.That(Read<int>(movement, "jumpCount"), Is.Zero);
+        PressJump();
+        Assert.That(body.linearVelocity.y, Is.EqualTo(9f).Within(.01f));
+    }
+
+
+    [Test, Category("Current")]
+    public void DashPreservesJumpVelocityAndSecondJumpPreservesDashSpeed()
+    {
+        PrepareJump();
+        PressJump();
+        Put(movement, "direction", true);
+        Call(movement, "DashCheck");
+        Assert.That(body.linearVelocity, Is.EqualTo(new Vector2(15f, 9f)));
+        PressJump();
+        Assert.That(body.linearVelocity, Is.EqualTo(new Vector2(15f, 12f)));
+        Assert.That(Read<bool>(movement, "isDashing"), Is.True);
+    }
+
+    [Test, Category("Current")]
+    public void ClimbKeepsItsVerticalSpeedAfterJumpInput()
+    {
+        PrepareJump();
+        var visual = Read<GameObject>(movement, "normalPlayer");
+        Put(movement, "normalAnim", visual.AddComponent<Animator>());
+        visual.SetActive(true);
+        Put(movement, "isOnLadder", true);
+        Call(movement, "SetClimbButtonState", true);
+        Call(movement, "MoveUp");
+        PressJump();
+        Call(movement, "Climb");
+        Assert.That(Read<bool>(movement, "isClimbing"), Is.True);
+        Assert.That(Read<int>(movement, "jumpCount"), Is.EqualTo(1));
+        Assert.That(body.linearVelocity.y, Is.EqualTo(3f));
+        Assert.That(body.gravityScale, Is.Zero);
+    }
+
+    private BoxCollider2D PrepareJumpPlatform()
+    {
+        PrepareJump();
+        var floor = NewObject("Jump test floor");
+        floor.layer = 7;
+        floor.transform.position = new Vector3(40f, -.5f, 0f);
+        var collider = floor.AddComponent<BoxCollider2D>();
+        collider.size = new Vector2(6f, 1f);
+        floor.SetActive(true);
+        body.position = new Vector2(40f, .52f);
+        body.gravityScale = 3f;
+        body.freezeRotation = true;
+        var feet = NewObject("Jump ground sensor").transform;
+        feet.SetParent(body.transform, false);
+        feet.localPosition = Vector3.down * .48f;
+        Put(movement, "groundCheck", feet);
+        Put(movement, "groundLayer", (LayerMask)(1 << floor.layer));
+        var buttons = NewObject("Buttons");
+        buttons.SetActive(true);
+        Put(movement, "moveButtonPanel", buttons);
+        Put(movement, "moveJoystickPanel", NewObject("Joystick"));
+        movement.gameObject.AddComponent<BoxCollider2D>();
+        ((Behaviour)movement).enabled = true;
+        Physics2D.SyncTransforms();
+        return collider;
+    }
+
+    [UnityTest, Category("Expected")]
+    public IEnumerator WalkingOffPlatformPreservesBothUnusedJumps()
+    {
+        var floor = PrepareJumpPlatform();
+        var step = new WaitForFixedUpdate();
+        for (int i = 0; i < 30 && !body.IsTouching(floor); i++)
+            yield return step;
+        Assert.That(body.IsTouching(floor), Is.True);
+        Call(movement, "MoveRight");
+        for (int i = 0; i < 100 && body.position.y > 0f; i++)
+            yield return step;
+        Assert.That(body.position.x, Is.GreaterThan(floor.bounds.max.x));
+        Assert.That(body.linearVelocity.y, Is.LessThan(0f));
+        Assert.That(Read<int>(movement, "jumpCount"), Is.Zero);
+        PressJump();
+        Assert.That(body.linearVelocity.y, Is.EqualTo(9f).Within(.01f));
+        PressJump();
+        Assert.That(body.linearVelocity.y, Is.EqualTo(12f).Within(.01f));
+    }
+
+    [Test, Category("Expected")]
+    public void KnockbackCannotCarryPendingJumpToUnlockedUpdate()
+    {
+        PrepareJump();
+        Call(movement, "SetJumpButtonState", true);
+        Put(movement, "backLeashTime", .8f);
+        Call(movement, "BackLeash");
+        Call(movement, "SetJumpButtonState", true);
+        Put(movement, "backLeashCounter", 0f);
+        Call(movement, "Jump");
+        Assert.That(Read<int>(movement, "jumpCount"), Is.Zero);
+        Assert.That(body.linearVelocity.y, Is.Zero);
+        PressJump();
+        Assert.That(body.linearVelocity.y, Is.EqualTo(9f).Within(.01f));
+    }
+
+    [UnityTest, Category("Expected")]
+    public IEnumerator PhysicalLandingRearmsJumpAfterLeavingPlatform()
+    {
+        var floor = PrepareJumpPlatform();
+        var step = new WaitForFixedUpdate();
+        for (int i = 0; i < 30 && !body.IsTouching(floor); i++)
+            yield return step;
+        Assert.That(body.IsTouching(floor), Is.True);
+        Call(movement, "SetJumpButtonState", true);
+        yield return null;
+        for (int i = 0; i < 15 && body.position.y < .9f; i++)
+            yield return step;
+        Assert.That(body.position.y, Is.GreaterThan(.9f));
+        Assert.That(body.IsTouching(floor), Is.False);
+        Assert.That(Read<int>(movement, "jumpCount"), Is.EqualTo(1));
+        for (int i = 0; i < 120 && !body.IsTouching(floor); i++)
+            yield return step;
+        Assert.That(body.IsTouching(floor), Is.True);
+        Assert.That(Read<int>(movement, "jumpCount"), Is.Zero);
+        PressJump();
+        Assert.That(body.linearVelocity.y, Is.EqualTo(9f).Within(.01f));
+    }
+
     [TestCase(true), TestCase(false), Category("Expected")]
     public void SecondJumpInputUsesDoubleJumpForce(bool groundedAtFirstPress)
     {

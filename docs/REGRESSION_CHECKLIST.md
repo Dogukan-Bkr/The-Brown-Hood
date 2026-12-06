@@ -52,3 +52,10 @@ Use the accepted Phase 3.5 evidence and record a fresh result for each candidate
 - [ ] Activate an origin checkpoint and a second checkpoint. After multiple deaths verify the latest position and half-health, including one-HP activation.
 - [ ] Replace the player in the same level, reload the level, then enter another level. Check the appropriate checkpoint or start in each case.
 - [ ] On device, cross the actual checkpoint triggers in Levels 1–3, especially the resized Level3 triggers. Check the lantern sprites, HP, position, and effect at the lethal hit. Keep the earlier combat and respawn controls.
+
+## Phase 4.8 jump checks
+
+- [ ] On Android touch and in the browser, jump once, click rapidly for the second jump, hold, and attempt a third jump. Repeat at low and high frame rates.
+- [ ] Walk off a ledge without jumping, then use both jumps. Land on flat ground, slopes, tile seams and platform edges. Check low ceilings and moving platforms where present. Verify wall and ceiling contact cannot grant an extra impulse.
+- [ ] In Levels 1–3, repeat after dash, on a ladder, during an attack or aim, after knockback, and after checkpoint respawn. Verify animations, controls, gravity and cooldowns.
+- [ ] Compare touch, mouse and keyboard Submit with focus on the jump button. Record focus and binding when reporting a keyboard issue.

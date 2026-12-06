@@ -97,3 +97,9 @@ The persistent GameManager holds the checkpoint position, stored HP and a privat
 PlayerHealthController.Start and the synchronous death path both use GetRespawnPoint through RestoreCheckpoint. An activated record can be at the world origin. With no activation the player uses startPosition and startHP. The existing zero check for an unconfigured level start still initializes it from the player's transform and maxHP. The raw public checkpoint fields retain their serialized names. Writers should use RecordCheckpoint.
 
 Every sceneLoaded notification runs SetStartPosition and invalidates the previous record, including a reload of the same level. A replacement player in the same level can use the current record. Checkpoint HP remains integer half-health with a floor of one.
+
+## Jump input and landing
+
+The Canvas jump button sends `SetJumpButtonState(true)` on click. The movement controller keeps one pending request. Duplicate callbacks before consumption coalesce. A release creates no request. The next eligible movement Update consumes the request in Jump, preserves horizontal velocity, clears vertical velocity and applies the configured impulse. The first use consumes firstJumpForce and later uses consume doubleJumpForce up to maxJumps. Walking off a ledge spends no use. BeginDeath clears pending input and the count. Knockback discards pending jump input.
+
+The existing downward ray still drives grounded animation and button presentation. Physics2D collision enter/stay callbacks renew the allowance when a ground-layer surface supports the body from below and the two contact points are resting or approaching along the normal. GetContact reads each contact without allocating an array. A lingering ray hit at takeoff cannot renew the allowance. Dash, climb, weapon and animation updates keep their existing order.

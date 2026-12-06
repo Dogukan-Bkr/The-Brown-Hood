@@ -79,9 +79,9 @@ public sealed class GameplayCharacterizationTests : CharacterizationFixture
     }
 
     [TestCase(0, 2, true)]
-    [TestCase(1, 2, false)]
+    [TestCase(1, 2, true)]
     [TestCase(2, 2, false)]
-    public void CurrentJumpButtonBlocksAtMaxJumpsMinusOne(int count, int max, bool expected)
+    public void JumpButtonAcceptsRequestsBelowConfiguredLimit(int count, int max, bool expected)
     {
         Create("PlayerMovementController");
         componentType.GetField("jumpCount", Flags).SetValue(component, count);
