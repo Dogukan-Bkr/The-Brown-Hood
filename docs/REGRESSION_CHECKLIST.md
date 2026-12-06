@@ -45,3 +45,10 @@ Use the accepted Phase 3.5 evidence and record a fresh result for each candidate
 - [ ] Repeat a death, interrupt sword/spear attacks and bow wind-up, then move and attack again. Confirm already released projectiles continue.
 - [ ] On device, die while climbing, dashing and in each weapon animation. Check input responsiveness, physics, active animator and particle visibility at normal and paused game speed.
 - [ ] Verify a missing effect leaves respawn usable, and that reward/shop ownership and the known origin-checkpoint case retain their documented behavior.
+
+## Phase 4.7 checkpoint checks
+
+- [ ] With no activation, verify that initial placement and death use the level start and startHP even when raw checkpoint fields are nonzero.
+- [ ] Activate an origin checkpoint and a second checkpoint. After multiple deaths verify the latest position and half-health, including one-HP activation.
+- [ ] Replace the player in the same level, reload the level, then enter another level. Check the appropriate checkpoint or start in each case.
+- [ ] On device, cross the actual checkpoint triggers in Levels 1–3, especially the resized Level3 triggers. Check the lantern sprites, HP, position, and effect at the lethal hit. Keep the earlier combat and respawn controls.

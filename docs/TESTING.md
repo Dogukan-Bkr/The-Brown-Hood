@@ -95,3 +95,16 @@ Run the existing sandbox preflight, Edit Mode and Play Mode commands. The target
 | Play Mode | 102 | 99 | 3 | 0 |
 
 The former DeadFlagDoesNotGateMovementOrArmedAttack characterization now runs as RespawnRestoresMovementAndArmedAttack. It still checks velocity and enemy health. Its post-respawn flag expectation follows the new D1 contract. A separate re-entry case observes the flag inside a real slider notification, requests damage/death again, attempts to arm controls, and counts effect clones. The other additions cover interrupted sword and spear swings, cancellation of a pending bow shot, nonlethal damage and movement recovery without an effect. Six added cases passed. All 124 baseline cases were accounted for after the explicit rename. The three remaining failures are the origin checkpoint and two second-jump inputs.
+
+## Phase 4.7 checkpoint verification
+
+The original CheckpointAtOriginIsRestored test was run before and after the change. It observed (1,0,0) before the fix, then passed both its original origin and four-HP assertions. The Edit Mode direct-respawn fixture now calls RecordCheckpoint to establish a valid record. Its expected position and HP stayed the same.
+
+| Final run | Cases | Passed | Failed | Skipped |
+| --- | ---: | ---: | ---: | ---: |
+| Edit Mode | 28 | 28 | 0 | 0 |
+| Play Mode | 111 | 109 | 2 | 0 |
+
+All 130 previous cases were present, 128 passed and D3 was the only improved result. All nine new cases passed. The two second-jump expectations remain red. Run the existing sandbox preflight and both modes. For the two targeted Play Mode cases, select GameplayRiskTests.CheckpointAtOriginIsRestored and GameplayRiskTests.PhysicsCheckpointAtOriginPreservesLethalHitEffect.
+
+The physics case simulates a local 2D scene with a dynamic player and a static trigger. Its synthetic sprite has no geometry, so the test sets the box size explicitly. With no size, the sensor bounds measured zero and the fixture failed to deliver a trigger. The marker is deactivated before the lethal hit. The assertions verify the recorded four HP, return to the origin and a single delayed effect at the hit position. Other cases call production activation and scene callbacks directly or call Start on a replacement player; these do not exercise a shipping scene load.

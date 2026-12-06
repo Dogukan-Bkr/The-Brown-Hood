@@ -381,13 +381,113 @@ public sealed class GameplayRiskTests : RiskFixture
         Assert.That(Read<int>(manager, "arrowCount"), Is.EqualTo(4));
     }
 
-    private void Checkpoint(Vector3 position)
+    [Test, Category("Expected")]
+    public void WithoutActivationStoredCoordinatesCannotOverrideStart()
+    {
+        var start = new Vector3(7, 2, 0);
+        Put(manager, "startPosition", start);
+        Put(manager, "startHP", 73);
+        Put(manager, "lastCheckPointPos", Vector3.left);
+        Put(manager, "lastCheckPointHP", 12);
+        Call(health, "Start");
+        Assert.That(health.transform.position, Is.EqualTo(start));
+        Assert.That(Read<int>(health, "currentHP"), Is.EqualTo(73));
+        health.transform.position = Vector3.down;
+        Call(health, "TakeDamage", 100);
+        Assert.That(health.transform.position, Is.EqualTo(start));
+        Assert.That(Read<int>(health, "currentHP"), Is.EqualTo(73));
+    }
+
+    [TestCase(100, 50), TestCase(80, 40), TestCase(9, 4), TestCase(1, 1), Category("Expected")]
+    public void LastActivatedCheckpointOwnsPositionAndHealth(int hp, int saved)
+    {
+        Checkpoint(Vector3.left);
+        Put(health, "currentHP", hp);
+        var last = Checkpoint(Vector3.zero);
+        UnityEngine.Object.DestroyImmediate(last.gameObject);
+        for (int i = 0; i < 2; i++)
+        {
+            health.transform.position = Vector3.right;
+            Call(health, "TakeDamage", 100);
+            Assert.That(health.transform.position, Is.EqualTo(Vector3.zero));
+            Assert.That(Read<int>(health, "currentHP"), Is.EqualTo(saved));
+        }
+    }
+
+    [Test, Category("Expected")]
+    public void ReplacementPlayerReadsCurrentLevelCheckpointOnStart()
+    {
+        Put(manager, "startPosition", Vector3.right);
+        Checkpoint(Vector3.zero);
+        var replacement = Game("PlayerHealthController");
+        replacement.transform.position = Vector3.up;
+        SetSingleton("PlayerHealthController", replacement);
+        Call(replacement, "Start");
+        Assert.That(replacement.transform.position, Is.EqualTo(Vector3.zero));
+        Assert.That(Read<int>(replacement, "currentHP"), Is.EqualTo(4));
+    }
+
+    [TestCase("Level1", 100), TestCase("Level2", 50), Category("Expected")]
+    public void NewLevelSessionUsesStartAfterCheckpoint(string sceneName, int startHP)
+    {
+        originalScene = SceneManager.GetActiveScene();
+        effectScene = SceneManager.CreateScene(sceneName);
+        Call(manager, "SetStartPosition", "Level1");
+        Checkpoint(Vector3.up);
+        Call(manager, "OnSceneLoaded", effectScene, LoadSceneMode.Single);
+        var start = Read<Vector3>(manager, "startPosition");
+        Assert.That(start, Is.Not.EqualTo(Vector3.up));
+        Call(health, "TakeDamage", 100);
+        Assert.That(health.transform.position, Is.EqualTo(start));
+        Assert.That(Read<int>(health, "currentHP"), Is.EqualTo(startHP));
+    }
+
+    [UnityTest, Category("Expected")]
+    public IEnumerator PhysicsCheckpointAtOriginPreservesLethalHitEffect()
+    {
+        originalScene = SceneManager.GetActiveScene();
+        effectScene = SceneManager.CreateScene("OriginCheckpointEffects", new CreateSceneParameters(LocalPhysicsMode.Physics2D));
+        SceneManager.SetActiveScene(effectScene);
+        SceneManager.MoveGameObjectToScene(movement.gameObject, effectScene);
+        var physics = effectScene.GetPhysicsScene2D();
+        Put(manager, "startPosition", Vector3.right);
+        var trigger = Game("CheckPointController");
+        Put(trigger, "checkPointRenderer", trigger.gameObject.AddComponent<SpriteRenderer>());
+        var checkpointBox = trigger.gameObject.AddComponent<BoxCollider2D>();
+        checkpointBox.size = Vector2.one;
+        checkpointBox.isTrigger = true;
+        trigger.gameObject.SetActive(true);
+        movement.gameObject.tag = "Player";
+        movement.gameObject.AddComponent<BoxCollider2D>();
+        body.position = Vector2.right * 3f;
+        Physics2D.SyncTransforms();
+        Assert.That(physics.Simulate(Time.fixedDeltaTime), Is.True);
+        body.position = Vector2.zero;
+        body.WakeUp();
+        Physics2D.SyncTransforms();
+        Assert.That(physics.Simulate(Time.fixedDeltaTime), Is.True);
+        Assert.That(Read<int>(manager, "lastCheckPointHP"), Is.EqualTo(4));
+        trigger.gameObject.SetActive(false);
+        var hit = Vector3.right * 3;
+        movement.transform.position = hit;
+        Put(movement, "deathEffect", NewObject("OriginDeathProbe"));
+        Call(health, "TakeDamage", 10);
+        Assert.That(health.transform.position, Is.EqualTo(Vector3.zero));
+        Assert.That(Read<int>(health, "currentHP"), Is.EqualTo(4));
+        yield return new WaitForSeconds(.6f);
+        var effects = Array.FindAll(effectScene.GetRootGameObjects(), go => go.name == "OriginDeathProbe(Clone)");
+        Assert.That(effects.Length, Is.EqualTo(1));
+        Assert.That(effects[0].transform.position, Is.EqualTo(hit));
+    }
+
+    private Component Checkpoint(Vector3 position)
     {
         var checkpoint = Game("CheckPointController");
         checkpoint.transform.position = position;
         Put(checkpoint, "checkPointRenderer", checkpoint.gameObject.AddComponent<SpriteRenderer>());
         movement.gameObject.tag = "Player";
         Call(checkpoint, "OnTriggerEnter2D", movement.gameObject.AddComponent<BoxCollider2D>());
+        return checkpoint;
     }
 
     [Test, Category("Current")]

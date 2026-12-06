@@ -35,3 +35,7 @@ Use IDamageable on the component that owns health when adding enemies. Keep acce
 ## Phase 4.6 checkpoint
 
 Carry the synchronous death/respawn and interrupted-attack cases into Phase 4.7. Keep checkpoint validity at the world origin as its own change. Preserve the existing half-health rule and the Phase 4.5 device checks.
+
+## Phase 4.7 checkpoint
+
+Use the origin checkpoint and scene reset tests as regression gates for future input changes. The two second-jump expectations belong to Phase 4.8. Keep full device/build validation and the checkpoint visual scan API review in Phase 4.9. Disk persistence remains a separate Phase 6 decision.

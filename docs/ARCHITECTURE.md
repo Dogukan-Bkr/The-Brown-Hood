@@ -89,3 +89,11 @@ PlayerHealthController owns synchronous respawn. It captures the lethal position
 The active animator receives its existing death trigger. The existing particle prefab spawns after 0.5 scaled seconds at the captured position. Its absence skips only the visual. The movement controller clears inputs, knockback, dash, climbing and location contacts. Weapon or ladder locks release their physics restrictions. Weapon choice and spent cooldowns persist. Sword and spear reuse the disable-time cancellation path, including the hit set and pending recovery. A bow wind-up is cancellable before release. Projectiles already in flight keep their normal lifetime.
 
 Checkpoint selection, checkpoint health and the resource session retain their existing owners. Health rewards still require the same health component and reward session.
+
+## Phase 4.7 checkpoint ownership
+
+The persistent GameManager holds the checkpoint position, stored HP and a private validity flag. CheckPointController records both values through RecordCheckpoint on the first eligible player entry. The flag is set after both values have been written. The visual activation flag belongs to the checkpoint object. Disabling or removing its renderer or GameObject does not revoke a record.
+
+PlayerHealthController.Start and the synchronous death path both use GetRespawnPoint through RestoreCheckpoint. An activated record can be at the world origin. With no activation the player uses startPosition and startHP. The existing zero check for an unconfigured level start still initializes it from the player's transform and maxHP. The raw public checkpoint fields retain their serialized names. Writers should use RecordCheckpoint.
+
+Every sceneLoaded notification runs SetStartPosition and invalidates the previous record, including a reload of the same level. A replacement player in the same level can use the current record. Checkpoint HP remains integer half-health with a floor of one.

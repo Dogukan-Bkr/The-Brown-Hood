@@ -9,11 +9,22 @@ public class GameManager : MonoBehaviour
     internal object RewardSession { get; private set; } = new object();
     internal RewardTransaction ShowingReward { get; set; }
 
+    private bool hasCheckpoint;
     public Vector3 lastCheckPointPos; // Son checkpoint pozisyonu
     public int lastCheckPointHP; // Checkpoint'te baþlatýlacak can
 
     public Vector3 startPosition; // Oyuncunun baþlangýç noktasý
     public int startHP; // Oyunun baþýndaki can
+
+    internal void RecordCheckpoint(Vector3 position, int hp)
+    {
+        lastCheckPointPos = position;
+        lastCheckPointHP = hp;
+        hasCheckpoint = true;
+    }
+
+    internal (Vector3 position, int hp) GetRespawnPoint() =>
+        hasCheckpoint ? (lastCheckPointPos, lastCheckPointHP) : (startPosition, startHP);
 
     private void Awake()
     {
@@ -63,6 +74,7 @@ public class GameManager : MonoBehaviour
                 break;
         }
 
+        hasCheckpoint = false;
         lastCheckPointPos = startPosition; // Sahne deðiþtiðinde checkpoint'i de güncelle
     }
 

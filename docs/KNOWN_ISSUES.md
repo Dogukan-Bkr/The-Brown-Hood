@@ -83,3 +83,9 @@ Spider also handles Object-tagged contact independently. Review that level-desig
 | D3 | Open for Phase 4.7. A checkpoint at zero still falls back to the level start. |
 
 Both second-jump expectations remain open for Phase 4.8. Check the death animation and particle presentation on devices along with the existing Phase 4.5 checklist.
+
+## Phase 4.7 checkpoint status
+
+D3 is resolved in the offline sandbox. The original CheckpointAtOriginIsRestored case expected (0,0,0), observed (1,0,0) before the fix and passed with the same coordinate and HP assertions afterwards. The checkpoint object can disappear while its stored position and HP remain usable. D2 retains its half-health rule. D1 and D4 retain their Phase 4.6 behavior.
+
+GameManager currently treats every sceneLoaded notification as a fresh level boundary. Review that policy if additive streaming is introduced. Two obsolete object-search API warnings in CheckPointController remain for Phase 4.9.

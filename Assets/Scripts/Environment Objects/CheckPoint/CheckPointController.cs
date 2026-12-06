@@ -16,14 +16,13 @@ public class CheckPointController : MonoBehaviour
         if (collision.CompareTag("Player") && !isActivated)
         {
             // Checkpoint'i aktif et
-            GameManager.instance.lastCheckPointPos = transform.position;
-            Debug.Log("Checkpoint activated!");
             // Canýn yarýsýný kaydet
             int halfHP = Mathf.Max(1, PlayerHealthController.instance.currentHP / 2);
-            GameManager.instance.lastCheckPointHP = halfHP;
+            GameManager.instance.RecordCheckpoint(transform.position, halfHP);
 
             checkPointRenderer.sprite = checkPointOn;  // Checkpoint'i aktif hale getir
             isActivated = true;
+            Debug.Log("Checkpoint activated!");
 
             // Daha önce aktive olmuþ tüm checkpoint'leri kapat (Opsiyonel)
             CheckPointController[] allCheckpoints = FindObjectsByType<CheckPointController>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);

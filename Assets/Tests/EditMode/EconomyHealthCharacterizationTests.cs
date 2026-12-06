@@ -86,7 +86,7 @@ public sealed class EconomyHealthCharacterizationTests : CharacterizationFixture
     [Test]
     public void CurrentDeathMethodRestoresCheckpointPositionAndHealth()
     {
-        Put(manager, "lastCheckPointPos", new Vector3(3, 4, 0)); Put(manager, "lastCheckPointHP", 25);
+        Call(manager, "RecordCheckpoint", new Vector3(3, 4, 0), 25);
         Call(health, "Die");
         Assert.That(health.transform.position, Is.EqualTo(new Vector3(3, 4, 0)));
         Assert.That(Get<int>(health, "currentHP"), Is.EqualTo(25));
