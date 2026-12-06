@@ -103,3 +103,9 @@ Every sceneLoaded notification runs SetStartPosition and invalidates the previou
 The Canvas jump button sends `SetJumpButtonState(true)` on click. The movement controller keeps one pending request. Duplicate callbacks before consumption coalesce. A release creates no request. The next eligible movement Update consumes the request in Jump, preserves horizontal velocity, clears vertical velocity and applies the configured impulse. The first use consumes firstJumpForce and later uses consume doubleJumpForce up to maxJumps. Walking off a ledge spends no use. BeginDeath clears pending input and the count. Knockback discards pending jump input.
 
 The existing downward ray still drives grounded animation and button presentation. Physics2D collision enter/stay callbacks renew the allowance when a ground-layer surface supports the body from below and the two contact points are resting or approaching along the normal. GetContact reads each contact without allocating an array. A lingering ray hit at takeoff cannot renew the allowance. Dash, climb, weapon and animation updates keep their existing order.
+
+## Phase 4.9 architecture review
+
+The player command, weapon and HUD components still communicate through scene-owned static references. The rewarded-provider boundary isolates the SDK, while RewardTransaction owns settlement and GameManager owns the level session. MeleeHits owns a set per weapon swing. Review these boundaries before adding storage or another input source.
+
+Checkpoint activation searches active checkpoints without requesting a sort order. Deactivating each other marker is order-independent. Camera selection still uses the first active player, so substituting an arbitrary matching player would change its contract.

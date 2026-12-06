@@ -25,7 +25,7 @@ public class CheckPointController : MonoBehaviour
             Debug.Log("Checkpoint activated!");
 
             // Daha önce aktive olmuþ tüm checkpoint'leri kapat (Opsiyonel)
-            CheckPointController[] allCheckpoints = FindObjectsByType<CheckPointController>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            CheckPointController[] allCheckpoints = FindObjectsByType<CheckPointController>(FindObjectsInactive.Exclude);
             foreach (CheckPointController cp in allCheckpoints)
             {
                 if (cp != this)

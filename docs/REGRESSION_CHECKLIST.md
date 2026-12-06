@@ -59,3 +59,10 @@ Use the accepted Phase 3.5 evidence and record a fresh result for each candidate
 - [ ] Walk off a ledge without jumping, then use both jumps. Land on flat ground, slopes, tile seams and platform edges. Check low ceilings and moving platforms where present. Verify wall and ceiling contact cannot grant an extra impulse.
 - [ ] In Levels 1–3, repeat after dash, on a ladder, during an attack or aim, after knockback, and after checkpoint respawn. Verify animations, controls, gravity and cooldowns.
 - [ ] Compare touch, mouse and keyboard Submit with focus on the jump button. Record focus and binding when reporting a keyboard issue.
+
+## Phase 4.9 release checks still requiring hardware
+
+- [ ] Use a dedicated test device and a separately identified debug APK. Record API level, GPU, display, thermal state, build hash and profiler settings.
+- [ ] Traverse the shipped level transitions. Exercise touch, quick and held jumps, slopes and seams, ladders, dash, all weapon appearances and aim recovery. Check checkpoint visuals, lethal effects and persistent projectiles.
+- [ ] Verify physical mobile browser focus, rotation, audio resumption and input after backgrounding. Record startup bytes/time plus frame-time percentiles on the target hardware.
+- [ ] With explicit test-placement authorization, exercise all four rewarded placements, close/earn ordering, failure, delayed or missing terminal callbacks, native disposal, mediation and background/resume. Keep commercial traffic disabled.

@@ -43,3 +43,7 @@ Use the origin checkpoint and scene reset tests as regression gates for future i
 ## Phase 4.8 jump stabilization
 
 Use the original M1 pair, the jump limit cases and the physical takeoff, landing and ledge cases as regression gates. Phase 4.9 still requires separate approval for full builds, actual Android touch, browser input, frame pacing and native advertising validation.
+
+## Phase 4.9 handoff
+
+Use the Phase 4 acceptance report to separate the automation, platform build and release gates. The next design work is a Web host adapter, game-ready and pause/audio lifecycle, desktop controls sharing existing commands, capability-aware storage and host advertising. Set transfer and frame-time budgets from representative devices. Full platform integration and distribution have separate approval gates.

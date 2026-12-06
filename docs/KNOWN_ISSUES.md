@@ -93,3 +93,18 @@ GameManager currently treats every sceneLoaded notification as a fresh level bou
 ## Phase 4.8 jump status
 
 M1 is resolved in the offline sandbox. Both original second-jump expectations now pass. Takeoff while the ground ray still hits no longer refunds an impulse. A physical landing renews the allowance, and walking off a platform retains both unused jumps. Full verification recorded 149 passes with zero skips. Keep slope and moving-platform contacts, frame pacing, Android touch, browser focus and keyboard Submit open for device testing. The legacy Jump axis has no direct gameplay reader.
+
+## Phase 4.9 source review
+
+- A missing native fullscreen terminal callback can retain the process-wide presentation gate. The managed failure, retry, late reward and disposal cases pass offline. Native mediation and background/resume require a dedicated device with test ads.
+- GameManager registers SceneManager.sceneLoaded in Awake without a paired OnDestroy unsubscribe. Destruction and recreation outside the usual persistent-manager path needs a lifecycle test.
+- ArrowController reads BowController.instance.attackDamage on impact. This potential lifetime issue applies when that component is attached. The shipped bow uses a different component, as recorded below.
+- Direct keyboard movement, jump, dash and weapon commands are absent from the gameplay input readers. UI Submit acts on the selected control. Desktop bindings and focus behavior remain Phase 5 work.
+- The obsolete CameraController lookup selects the first active player. Define multi-player selection before changing that API.
+
+### Shipped scene and browser evidence
+
+- The shipped bow spawns ThrowableArrow with SpearProjectile configured for 8 damage. Two Level3 probes expecting ArrowController failed. A targeted follow-up observed one 8-damage receiver call after two manual trigger deliveries. Exercise the actual prefab and real flight in future coverage.
+- At smaller desktop viewports the fixed Web template clips the HUD, the unavailable-ad notice and controls. In a larger Edge viewport the notice and a normal shop purchase worked. The unavailable path also emits a Unity error-level log.
+- The shop exchange graphic displays two spears for 20 coins. Each ExchangeSpearForCoin invocation trades one spear for 10 coins. Align the displayed transaction quantity with the intended interaction.
+- A forced scene switch while an active CanvasGroup fade was running produced a DOTween missing-target warning. Check the natural transition and cancel owned tweens if the warning reproduces.

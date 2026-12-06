@@ -121,3 +121,9 @@ In a preflight-verified offline sandbox, filter Play Mode to `GameplayRiskTests.
 Ten new Play Mode cases cover limits 0/1/2, request coalescing, separate clicks, knockback, checkpoint respawn, dash, climbing, physical landing and walking off a platform. The last two exercise a live movement component, a dynamic body and a ground collider under automatic simulation. Input is delivered through the public gameplay callbacks. Hardware input and shipping-scene behavior remain device checks.
 
 The Edit Mode characterization now accepts a request with one of two jumps spent. The zero-used and fully-spent expectations are unchanged. The first full run recorded one fixture error: lethal damage requested audio slot 3, while the new jump fixture supplied only slot 0. The final fixture supplies both slots and keeps the original assertions.
+
+## Phase 4.9 regression gate
+
+Two clean offline projects with separate Libraries, application identifiers and persistent-data paths each passed 28 Edit Mode and 121 Play Mode cases. The original 149 names and parameter sets matched the Phase 4.8 NUnit XML. The checkout's sandbox runner was used with identity literals specialized in the disposable fixtures and preflight only. Gameplay sources and behavioral tests were compared by SHA-256.
+
+Two further Play Mode runs in one Editor process passed 121 cases each with domain reload disabled. A static domain marker and the process ID matched across both completions. These runs cover this suite and ordering; randomized order, Android mediation and physical input remain separate checks.

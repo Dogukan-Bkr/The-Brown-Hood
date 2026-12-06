@@ -59,3 +59,35 @@ Official sources: [Unity setup](https://wiki.playgama.com/playgama/bridge-sdk/se
 The same 5,883 files under Assets, Packages and ProjectSettings were hashed before and after the platform runs. No path or SHA-256 changed. The inventory digest was 75B904867EC2E207BD8DDE56DE1545C382801789BC72193A9B076B89BF74C019 on both passes. The scoped inventory excludes private config and key material. Tracked Git numstat was identical. The existing untracked TESTING.md was extended and five documentation paths were added. The six pre-existing tracked differences remain. The final production Editor was still on Android with Level1 active and clean. The index was empty. The checkpoint allowlist contained 36 paths with all 12 test asset/directory metadata files and no secret indicator matches.
 
 See [Project plan](PROJECT_PLAN.md) for the proposed next steps and [Regression checklist](REGRESSION_CHECKLIST.md) for device and browser coverage.
+
+## Phase 4.9 platform and performance verification
+
+The isolated players use Unity 6000.4.0f1 and working-tree inputs based on `49b02e9`, including the two pre-existing settings differences and the checkpoint API change. They use separate Libraries and a QA identity. The debug certificate and sanitized configuration isolate production signing and advertising. The six enabled scenes are MainMenu, EnterScene, Level1, Level2, Level3 and Credit.
+
+| Metric | Phase 3.6 | Phase 4.9 | Difference | Change |
+| --- | ---: | ---: | ---: | ---: |
+| APK (bytes) | 117,708,872 | 117,786,732 | 77,860 | 0.07% |
+| Android BuildPlayer (sec) | 3,784.59 | 3,242.842 | -541.748 | -14.31% |
+| WebGL files (bytes) | 37,981,216 | 37,937,419 | -43,797 | -0.12% |
+| WebGL ZIP (bytes) | 37,790,591 | 37,746,209 | -44,382 | -0.12% |
+| WebGL BuildPlayer (sec) | 2,882.793 | 2,130.564 | -752.229 | -26.09% |
+| Chrome initial transfer (bytes) | 37,973,312 | 37,929,503 | -43,809 | -0.12% |
+| Chrome loader first observation (sec) | 13.311 | 21.756 | 8.445 | 63.44% |
+| Test count (3.5 accepted at 3.6) (cases) | 65 | 149 | 84 | 129.23% |
+| Passing cases (cases) | 50 | 149 | 99 | 198% |
+| Failed cases (cases) | 15 | 0 | -15 | -100% |
+
+The initial transfer is local Resource Timing and startup is the first observation of loader completion in software Chromium. Build times include different concurrent loads. These observations do not establish a performance trend.
+
+Android APK SHA-256: `F63D7ACFF231CA176EEB3FF31E34EFA31DA2C1D2FE944511A381A9F6AE13AD50`. WebGL ZIP SHA-256: `3C57AFBC3CB6D3F587257BB763814F63BA046830289AB6BF24252407042C15CB`. See the acceptance report for build and device limits.
+
+| Editor scene / run | Frames | Mean ms | p50 | p95 | p99 | Peak sampled allocated MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Level1 / 0 | 120 | 1.13 | 1.1 | 1.41 | 1.79 | 321.63 |
+| Level2 / 1 | 120 | 2.35 | 2.29 | 2.67 | 3.14 | 348.27 |
+| Level3 / 2 | 120 | 17.01 | 16.99 | 18.54 | 19.24 | 346.1 |
+| Level3 / 3 | 120 | 17.37 | 17.35 | 18.66 | 20.79 | 346.61 |
+
+Samples describe a short, instrumented Editor Play Mode run. Rendering, input and native device performance require hardware measurements. Raw evidence is stored outside the repository in `phase49/kanit`.
+
+A separate Edge software-rendered Player run sampled JavaScript used heap of 9,011,700 bytes at loader completion, 10,001,112 at the Level1 HUD and 10,616,056 in the shop after focus returned. WASM linear memory capacity at those points was 69,730,304, 100,466,688 and 208,404,480 bytes. These samples exclude native browser and GPU memory and do not establish peak startup RSS.
