@@ -40,3 +40,14 @@ See [Testing](TESTING.md) for the isolated runner and [Baseline report](BASELINE
 | E3, E4 | Integration pending | Offline tests now cover all four reward amounts and the health cap. Native mediation ordering, lost rewards on process termination and final Android/Web packaging require device/build evidence. |
 
 No new failures appeared among the 70 previous cases. Eleven added cases passed. The latest counts are in [Testing](TESTING.md).
+
+## Phase 4.3 reward integrity
+
+| Issue | Current status | Evidence |
+| --- | --- | --- |
+| R1 duplicate confirmation | Resolved in the offline suite | The unchanged two-callback case ends at 85 from 60. Duplicate confirmations for all four placements, a re-entrant HUD event and a HUD exception settle at most once. |
+| R3 stale target | Resolved for the tested level and owner lifetimes | Unloading the UI prevents payment. With the same UI and manager alive, resetting Level2 keeps its 30 coins after two old confirmations. A fresh transaction takes the balance to 55. Replacing the health owner also rejects the old confirmation. |
+| R4 reward timing | Guarded | Close alone gives zero. An earned signal after close can settle the original transaction while its owner and level are valid. Duplicate close cannot unlock a different presentation. Failure or unavailability vetoes a later earn. |
+| A3 recovery | Open | PresentationFailureRequestsReplacementLikeClose still observes four loads against five expected. Failure releases the display gate. No replacement or retry policy has been introduced. |
+
+The managed adapter can deliver an already queued callback after a native handle is retired. Native mediation may drop an event before it reaches managed code. Session changes and teardown discard unpaid rewards under the level-local policy. Keep the native timing and cross-session compensation risks open for device validation and product decisions. The eight existing combat, death, checkpoint and jump failures remain tracked in the previous tables.

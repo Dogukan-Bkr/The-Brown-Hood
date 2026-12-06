@@ -81,6 +81,7 @@ internal sealed class AdMobRewardedAdProvider : IRewardedAdProvider
         // Keep the last closed native ad alive for mediators that confirm after closing.
         private RewardedAd lastClosed;
         private Action<RewardedAdOutcome> presentation;
+        private bool currentEarned;
         private bool disposed;
 
         internal Slot(RewardedPlacement placement, string id)
@@ -120,28 +121,51 @@ internal sealed class AdMobRewardedAdProvider : IRewardedAdProvider
 
         internal void Show(Action<RewardedAdOutcome> notify)
         {
-            presentation = notify;
+            bool failed = false;
+            presentation = outcome =>
+            {
+                if (outcome == RewardedAdOutcome.Failed) failed = true;
+                notify(outcome);
+            };
+            var shown = current;
             try
             {
-                var shown = current;
                 shown.Show(reward =>
                 {
-                    if (!disposed && (shown == current || shown == lastClosed))
-                        notify(RewardedAdOutcome.Earned);
+                    // A mediator may already have queued confirmation when its native handle is retired.
+                    if (disposed || failed) return;
+                    if (shown == current) currentEarned = true;
+                    try { notify(RewardedAdOutcome.Earned); }
+                    finally
+                    {
+                        if (shown == lastClosed)
+                        {
+                            lastClosed = null;
+                            shown.Destroy();
+                        }
+                    }
                 });
             }
             catch (Exception error)
             {
                 Debug.LogWarning($"Ad presentation failed for {placement} ({error.GetType().Name}).");
-                OnFailed(null);
+                if (current == shown) OnFailed(null);
             }
         }
 
         private void OnClosed()
         {
             var notify = presentation;
-            lastClosed?.Destroy();
-            lastClosed = Detach();
+            var closed = Detach();
+            if (currentEarned)
+                closed?.Destroy();
+            else
+            {
+                var retired = lastClosed;
+                lastClosed = closed;
+                retired?.Destroy();
+            }
+            currentEarned = false;
             try { notify?.Invoke(RewardedAdOutcome.Closed); }
             finally { if (!disposed) Load(); }
         }
@@ -149,8 +173,10 @@ internal sealed class AdMobRewardedAdProvider : IRewardedAdProvider
         private void OnFailed(AdError error)
         {
             var notify = presentation;
-            Detach()?.Destroy();
-            notify?.Invoke(RewardedAdOutcome.Failed);
+            var failedAd = Detach();
+            currentEarned = false;
+            try { notify?.Invoke(RewardedAdOutcome.Failed); }
+            finally { failedAd?.Destroy(); }
         }
 
         private RewardedAd Detach()

@@ -36,6 +36,7 @@ public class UIController : MonoBehaviour
     private readonly List<(UnityEvent click, UnityAction action)> runtimeButtonListeners = new();
 
     private IRewardedAdProvider ads;
+    private RewardTransaction showingReward;
 
     private void Awake()
     {
@@ -100,66 +101,75 @@ public class UIController : MonoBehaviour
     private void OnDestroy()
     {
         RemoveRuntimeButtonListeners();
+        showingReward?.EndPresentation(RewardedAdOutcome.Unavailable);
+        showingReward = null;
         ads?.Dispose();
         ads = null;
     }
 
-    public void GetHealthByAd()
-    {
-        ShowRewardedAd(RewardedPlacement.Health, () =>
-        {
-            if (PlayerHealthController.instance.currentHP < PlayerHealthController.instance.maxHP)
-            {
-                PlayerHealthController.instance.currentHP += 50;
-                if (PlayerHealthController.instance.currentHP > PlayerHealthController.instance.maxHP)
-                {
-                    PlayerHealthController.instance.currentHP = PlayerHealthController.instance.maxHP;
-                }
-                SetHealthSlider(PlayerHealthController.instance.currentHP, PlayerHealthController.instance.maxHP);
-            }
-        });
-    }
+    public void GetHealthByAd() => ShowRewardedAd(RewardedPlacement.Health);
+    public void GetSpearByAd() => ShowRewardedAd(RewardedPlacement.Spear);
+    public void GetArrowByAd() => ShowRewardedAd(RewardedPlacement.Arrow);
+    public void GetCoinByAd() => ShowRewardedAd(RewardedPlacement.Coin);
 
-    public void GetSpearByAd()
+    private void ShowRewardedAd(RewardedPlacement placement)
     {
-        ShowRewardedAd(RewardedPlacement.Spear, () => GameManager.instance.spearCount += 3);
-    }
-
-    public void GetArrowByAd()
-    {
-        ShowRewardedAd(RewardedPlacement.Arrow, () => GameManager.instance.arrowCount += 5);
-    }
-
-    public void GetCoinByAd()
-    {
-        ShowRewardedAd(RewardedPlacement.Coin, () => GameManager.instance.coinCount += 25);
-    }
-
-    private void ShowRewardedAd(RewardedPlacement placement, Action rewardAction)
-    {
-        if (ads == null || !ads.IsReady(placement))
+        if (showingReward != null || ads == null || !ads.IsReady(placement))
         {
             ShowAdUnavailable();
             return;
         }
 
-        ads.Show(placement, outcome =>
+        var transaction = RewardTransaction.TryBegin(this, placement);
+        if (transaction == null)
         {
-            if (this == null) return;
-            switch (outcome)
+            ShowAdUnavailable();
+            return;
+        }
+
+        showingReward = transaction;
+        try
+        {
+            ads.Show(placement, outcome => OnRewardOutcome(transaction, placement, outcome));
+        }
+        catch (Exception error)
+        {
+            OnRewardOutcome(transaction, placement, RewardedAdOutcome.Failed);
+            Debug.LogWarning($"Reward presentation failed ({error.GetType().Name}).");
+        }
+    }
+
+    private void OnRewardOutcome(RewardTransaction transaction, RewardedPlacement placement, RewardedAdOutcome outcome)
+    {
+        if (outcome == RewardedAdOutcome.Earned)
+        {
+            if (transaction.TryGrant()) RefreshRewardHud(placement);
+            return;
+        }
+
+        transaction.EndPresentation(outcome);
+        if (this == null || showingReward != transaction) return;
+        showingReward = null;
+
+        if (outcome == RewardedAdOutcome.Unavailable) ShowAdUnavailable();
+        else if (outcome == RewardedAdOutcome.Failed) SetAdUnavailableText();
+    }
+
+    private void RefreshRewardHud(RewardedPlacement placement)
+    {
+        try
+        {
+            if (placement == RewardedPlacement.Health)
             {
-                case RewardedAdOutcome.Earned:
-                    rewardAction();
-                    UpdateUI();
-                    break;
-                case RewardedAdOutcome.Unavailable:
-                    ShowAdUnavailable();
-                    break;
-                case RewardedAdOutcome.Failed:
-                    SetAdUnavailableText();
-                    break;
+                var health = PlayerHealthController.instance;
+                SetHealthSlider(health.currentHP, health.maxHP);
             }
-        });
+            UpdateUI();
+        }
+        catch (Exception error)
+        {
+            Debug.LogWarning($"Reward settled; HUD refresh failed ({error.GetType().Name}).");
+        }
     }
 
     private void ShowAdUnavailable()

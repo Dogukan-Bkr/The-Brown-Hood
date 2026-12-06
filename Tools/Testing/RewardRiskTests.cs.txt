@@ -363,5 +363,245 @@ public sealed class RewardRiskTests : RiskFixture
         }
         Assert.That(Observe("Coin"), Is.EqualTo(new[] { "Unavailable" }));
     }
+
+    [Test, Category("Expected")]
+    public void SurvivingUiCannotCreditResetLevel()
+    {
+        StartUi("ready");
+        Click(adButton).Invoke();
+        var old = CoinAd;
+        Call(manager, "SetStartResources", "Level2");
+        Assert.That(Coins, Is.EqualTo(30));
+        Call(old, "Close");
+        Call(old, "DeliverSameCallbackTwice");
+        Assert.That(Coins, Is.EqualTo(30));
+        Click(adButton).Invoke();
+        Call(CoinAd, "DeliverEarned");
+        Assert.That(Coins, Is.EqualTo(55));
+    }
+
+    private object Manual()
+    {
+        var provider = Activator.CreateInstance(GameType("ManualRewardProvider"));
+        Call(ui, "InitializeShop", provider);
+        return provider;
+    }
+
+    private static int Shows(object provider) => (int)provider.GetType().GetProperty("Shows").GetValue(provider);
+    private static void Emit(object provider, int index, string outcome) => Call(provider, "Emit", index, outcome);
+
+    [TestCase("Coin", 25), TestCase("Spear", 3), TestCase("Arrow", 5), TestCase("Health", 50)]
+    [Category("Expected")]
+    public void DuplicateEarnedPreservesEachPlacement(string placement, int delta)
+    {
+        var health = Game("PlayerHealthController");
+        SetSingleton("PlayerHealthController", health);
+        Put(health, "maxHP", 200);
+        Put(health, "currentHP", 20);
+        var provider = Manual();
+        Call(ui, "Get" + placement + "ByAd");
+        Emit(provider, 0, "Earned");
+        Emit(provider, 0, "Earned");
+        Assert.That(Coins, Is.EqualTo(placement == "Coin" ? 60 + delta : 60));
+        Assert.That(Read<int>(manager, "spearCount"), Is.EqualTo(placement == "Spear" ? delta : 0));
+        Assert.That(Read<int>(manager, "arrowCount"), Is.EqualTo(placement == "Arrow" ? delta : 0));
+        Assert.That(Read<int>(health, "currentHP"), Is.EqualTo(placement == "Health" ? 20 + delta : 20));
+    }
+
+    [Test, Category("Expected")]
+    public void ClosedTransactionsSettleIndependentlyWithoutUnlockingAnotherShow()
+    {
+        var provider = Manual();
+        Click(adButton).Invoke();
+        Emit(provider, 0, "Closed");
+        Call(ui, "GetArrowByAd");
+        Emit(provider, 0, "Closed");
+        Emit(provider, 0, "Earned");
+        Emit(provider, 0, "Earned");
+        LogAssert.Expect(LogType.Error, "Rewarded ad not ready.");
+        Call(ui, "GetSpearByAd");
+        Assert.That(Shows(provider), Is.EqualTo(2));
+        Assert.That(Coins, Is.EqualTo(85));
+        Emit(provider, 1, "Earned");
+        Emit(provider, 1, "Closed");
+        Click(adButton).Invoke();
+        Emit(provider, 2, "Closed");
+        Emit(provider, 2, "Earned");
+        Assert.That(Coins, Is.EqualTo(110));
+        Assert.That(Read<int>(manager, "arrowCount"), Is.EqualTo(5));
+    }
+
+    [TestCase("Failed"), TestCase("Unavailable"), Category("Expected")]
+    public void RejectedAttemptCannotEarnOrHoldTheDisplay(string reason)
+    {
+        var provider = Manual();
+        Click(adButton).Invoke();
+        if (reason == "Unavailable") LogAssert.Expect(LogType.Error, "Rewarded ad not ready.");
+        Emit(provider, 0, reason);
+        Emit(provider, 0, "Closed");
+        Emit(provider, 0, "Earned");
+        Assert.That(Coins, Is.EqualTo(60));
+        Click(adButton).Invoke();
+        Assert.That(Shows(provider), Is.EqualTo(2));
+        Emit(provider, 1, "Earned");
+        Assert.That(Coins, Is.EqualTo(85));
+    }
+
+    [Test, Category("Expected")]
+    public void IndependentProviderThrowReleasesLockAndRevokesCallback()
+    {
+        var provider = Manual();
+        provider.GetType().GetField("ThrowOnShow").SetValue(provider, true);
+        Click(adButton).Invoke();
+        Emit(provider, 0, "Earned");
+        Assert.That(Coins, Is.EqualTo(60));
+        provider.GetType().GetField("ThrowOnShow").SetValue(provider, false);
+        Click(adButton).Invoke();
+        Emit(provider, 1, "Earned");
+        Assert.That(Coins, Is.EqualTo(85));
+    }
+
+    [Test, Category("Expected")]
+    public void HudFailureDoesNotRepeatSettlement()
+    {
+        var provider = Manual();
+        var label = Read<Component>(ui, "coinTxt");
+        Put(ui, "coinTxt", null);
+        Click(adButton).Invoke();
+        LogAssert.Expect(LogType.Warning, new Regex("^Reward settled; HUD refresh failed"));
+        Emit(provider, 0, "Earned");
+        Assert.That(Coins, Is.EqualTo(85));
+        Put(ui, "coinTxt", label);
+        Emit(provider, 0, "Earned");
+        Assert.That(Coins, Is.EqualTo(85));
+    }
+
+    [Test, Category("Expected")]
+    public void ReentrantHealthConfirmationFromSliderSettlesOnce()
+    {
+        var health = Game("PlayerHealthController");
+        SetSingleton("PlayerHealthController", health);
+        Put(health, "maxHP", 200);
+        Put(health, "currentHP", 20);
+        var provider = Manual();
+        var slider = Read<Component>(ui, "healthSlider");
+        var changed = (UnityEvent<float>)slider.GetType().GetProperty("onValueChanged").GetValue(slider);
+        int callbacks = 0;
+        changed.AddListener(value => { callbacks++; Emit(provider, 0, "Earned"); });
+        Call(ui, "GetHealthByAd");
+        Emit(provider, 0, "Earned");
+        Assert.That(callbacks, Is.GreaterThan(0));
+        Assert.That(Read<int>(health, "currentHP"), Is.EqualTo(70));
+    }
+
+    [Test, Category("Expected")]
+    public void FullHealthConfirmationCannotBeRedeemedAfterDamage()
+    {
+        var health = Game("PlayerHealthController");
+        SetSingleton("PlayerHealthController", health);
+        Put(health, "maxHP", 100);
+        Put(health, "currentHP", 100);
+        var provider = Manual();
+        Call(ui, "GetHealthByAd");
+        Emit(provider, 0, "Earned");
+        Put(health, "currentHP", 15);
+        Emit(provider, 0, "Earned");
+        Assert.That(Read<int>(health, "currentHP"), Is.EqualTo(15));
+    }
+
+    [Test, Category("Expected")]
+    public void OverflowIsRejectedWithoutPartialOrDelayedPayment()
+    {
+        var provider = Manual();
+        Put(manager, "coinCount", int.MaxValue - 5);
+        Click(adButton).Invoke();
+        LogAssert.Expect(LogType.Warning, "Reward skipped: Coin balance would overflow.");
+        Emit(provider, 0, "Earned");
+        Assert.That(Coins, Is.EqualTo(int.MaxValue - 5));
+        Put(manager, "coinCount", 1);
+        Emit(provider, 0, "Earned");
+        Assert.That(Coins, Is.EqualTo(1));
+    }
+
+    [Test, Category("Expected")]
+    public void ReplacementHealthOwnerCannotReceivePreviousPlayersReward()
+    {
+        var former = Game("PlayerHealthController");
+        var next = Game("PlayerHealthController");
+        foreach (var hp in new[] { former, next })
+        {
+            Put(hp, "maxHP", 100);
+            Put(hp, "currentHP", 20);
+        }
+        SetSingleton("PlayerHealthController", former);
+        var provider = Manual();
+        Call(ui, "GetHealthByAd");
+        SetSingleton("PlayerHealthController", next);
+        Emit(provider, 0, "Earned");
+        Assert.That(Read<int>(former, "currentHP"), Is.EqualTo(20));
+        Assert.That(Read<int>(next, "currentHP"), Is.EqualTo(20));
+    }
+
+    [Test, Category("Expected")]
+    public void ActivePresentationBlocksOtherUiUntilOwnerIsDestroyed()
+    {
+        ui.gameObject.SetActive(true);
+        var first = ui;
+        var original = Manual();
+        Click(adButton).Invoke();
+        ui = Game("UIController");
+        var next = Manual();
+        LogAssert.Expect(LogType.Error, "Rewarded ad not ready.");
+        Call(ui, "GetArrowByAd");
+        Assert.That(Shows(next), Is.Zero);
+        Assert.That(Shows(original), Is.EqualTo(1));
+        UnityEngine.Object.DestroyImmediate(first.gameObject);
+        Call(ui, "GetArrowByAd");
+        Assert.That(Shows(next), Is.EqualTo(1));
+    }
+
+    [Test, Category("Expected")]
+    public void AlreadyQueuedEarnAfterTwoClosesCanStillSettleOnce()
+    {
+        StartUi("ready");
+        Click(adButton).Invoke();
+        var first = CoinAd;
+        Call(first, "Close");
+        Click(adButton).Invoke();
+        var second = CoinAd;
+        Call(second, "Close");
+        Assert.That(first.GetType().GetProperty("DestroyCalls").GetValue(first), Is.EqualTo(1));
+        Assert.That(Coins, Is.EqualTo(60));
+        Call(first, "DeliverSameCallbackTwice");
+        Call(second, "DeliverEarned");
+        Assert.That(Coins, Is.EqualTo(110));
+    }
+    [Test, Category("Expected")]
+    public void ExceptionAfterSynchronousCloseDoesNotDestroyReplacement()
+    {
+        StartUi("close-then-throw");
+        var first = CoinAd;
+        Click(adButton).Invoke();
+        var replacement = CoinAd;
+        Assert.That(replacement, Is.Not.SameAs(first));
+        Assert.That(Call(replacement, "CanShowAd"), Is.True);
+        Boundary.GetField("Scenario").SetValue(null, "ready");
+        Click(adButton).Invoke();
+        Call(first, "DeliverEarned");
+        Call(replacement, "DeliverEarned");
+        Assert.That(Coins, Is.EqualTo(110));
+        Assert.That(Count("Shows"), Is.EqualTo(2));
+    }
+    [Test, Category("Expected")]
+    public void FailedAdCannotPayFromReentrantCleanup()
+    {
+        StartUi("earned-during-failed-cleanup");
+        Click(adButton).Invoke();
+        Call(CoinAd, "FailPresentation");
+        Assert.That(Coins, Is.EqualTo(60));
+        Call(ui, "GetArrowByAd");
+        Call(Ad("Arrow"), "DeliverEarned");
+        Assert.That(Read<int>(manager, "arrowCount"), Is.EqualTo(5));
+    }
 }
 #endif

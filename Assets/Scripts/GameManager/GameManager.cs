@@ -6,6 +6,9 @@ public class GameManager : MonoBehaviour
     public static GameManager instance;
     public int coinCount, arrowCount, spearCount;
 
+    internal object RewardSession { get; private set; } = new object();
+    internal RewardTransaction ShowingReward { get; set; }
+
     public Vector3 lastCheckPointPos; // Son checkpoint pozisyonu
     public int lastCheckPointHP; // Checkpoint'te baþlatýlacak can
 
@@ -116,6 +119,7 @@ public class GameManager : MonoBehaviour
 
     private void SetStartResources(string sceneName)
     {
+        RewardSession = new object();
         switch (sceneName)
         {
             case "Level1":

@@ -19,3 +19,7 @@ The platform review and official requirement links are in [Baseline report](BASE
 ## Phase 4.2 checkpoint
 
 The provider boundary is implemented. The Android player selects the SDK adapter. WebGL, the Editor and unsupported players select the offline null provider. The current gate has 71 passes and 10 known failures across 81 cases. The Android and WebGL managed compilation paths passed. The next approval can cover Phase 4.3 reward ownership and once-per-presentation settlement. Preserve the close-before-earned control and four reward amounts. Carry A3 presentation-failure recovery into Phase 4.4. Keep the full Android/WebGL build and device/browser gate in Phase 4.9. Historical Phase 3 and Phase 4.1 evidence remains above.
+
+## Phase 4.3 checkpoint
+
+The level resource session now owns each rewarded transaction. Fullscreen presentation and one-time settlement have separate lifetimes. The next approved advertising task can address presentation failure recovery and missing terminal events in Phase 4.4. Preserve late confirmation after close, the level ownership check and the four existing reward amounts. Keep durable cross-level compensation and wallet design in Phase 6, with native/device packaging verification in Phase 4.9.

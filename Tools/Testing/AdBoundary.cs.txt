@@ -46,12 +46,21 @@ public static class OfflineAds
 
 public sealed class ManualRewardProvider : IRewardedAdProvider
 {
-    private Action<RewardedAdOutcome> pending;
+    // Keep delegates in the fixture so it can inject late, repeated and out-of-order notifications.
+    private readonly List<Action<RewardedAdOutcome>> presentations = new();
+    public int Shows => presentations.Count;
+    public bool ThrowOnShow;
     public void Initialize() { }
-    public bool IsReady(RewardedPlacement placement) => placement == RewardedPlacement.Coin;
-    public void Show(RewardedPlacement placement, Action<RewardedAdOutcome> notify) => pending = notify;
-    public void Confirm() => pending(RewardedAdOutcome.Earned);
-    public void Dispose() => pending = null;
+    public bool IsReady(RewardedPlacement placement) => true;
+    public void Show(RewardedPlacement placement, Action<RewardedAdOutcome> notify)
+    {
+        presentations.Add(notify);
+        if (ThrowOnShow) throw new InvalidOperationException("Injected presentation failure.");
+    }
+    public void Emit(int index, string outcome)
+        => presentations[index]((RewardedAdOutcome)Enum.Parse(typeof(RewardedAdOutcome), outcome));
+    public void Confirm() => Emit(0, "Earned");
+    public void Dispose() => presentations.Clear();
 }
 
 namespace GoogleMobileAds.Api
@@ -85,7 +94,12 @@ namespace GoogleMobileAds.Api
         public event Action<AdError> OnAdFullScreenContentFailed;
         public int DestroyCalls { get; private set; }
         public bool HasSubscriptions => OnAdFullScreenContentClosed != null || OnAdFullScreenContentFailed != null;
-        public void Destroy() { DestroyCalls++; ready = false; }
+        public void Destroy()
+        {
+            DestroyCalls++;
+            ready = false;
+            if (OfflineAds.Scenario == "earned-during-failed-cleanup") DeliverEarned();
+        }
         private bool ready = true;
         private Action<Reward> earned;
         public static void Load(string id, AdRequest request, Action<RewardedAd, LoadAdError> callback)
@@ -114,6 +128,11 @@ namespace GoogleMobileAds.Api
             ready = false;
             earned = callback;
             OfflineAds.Shows++;
+            if (OfflineAds.Scenario == "close-then-throw")
+            {
+                Close();
+                throw new InvalidOperationException("Injected exception after close.");
+            }
             if (OfflineAds.Scenario == "show-throws") throw new InvalidOperationException("Fixture show exception.");
         }
         public void Close() => OnAdFullScreenContentClosed?.Invoke();
@@ -132,7 +151,7 @@ namespace GoogleMobileAds.Api
         }
         public void FailPresentation()
         {
-            earned = null;
+            if (OfflineAds.Scenario != "earned-during-failed-cleanup") earned = null;
             OnAdFullScreenContentFailed?.Invoke(new AdError());
         }
     }

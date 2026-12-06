@@ -26,6 +26,7 @@ foreach ($id in @(
 
 $gameScripts = @(
     'Advertising/IRewardedAdProvider', 'Advertising/RewardedAdProviders', 'Advertising/AdMobRewardedAdProvider',
+    'Advertising/RewardTransaction',
     'AudioManager/AudioManager', 'Config/ConfigData', 'GameManager/GameManager', 'UI/UIController',
     'Player/PlayerHealthController', 'Player/PlayerMovementController', 'Player/JoystickController',
     'Player/Weapons/ShotModeController', 'Player/Weapons/Sword/SwordController',
