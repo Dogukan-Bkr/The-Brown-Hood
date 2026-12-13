@@ -25,6 +25,7 @@ foreach ($id in @(
 }
 
 $gameScripts = @(
+    'HostLifecycle',
     'Advertising/IRewardedAdProvider', 'Advertising/RewardedAdProviders', 'Advertising/AdMobRewardedAdProvider',
     'Advertising/RewardTransaction',
     'AudioManager/AudioManager', 'Config/ConfigData', 'GameManager/GameManager', 'UI/UIController',
@@ -67,6 +68,7 @@ $files = @(
     'Tools/Testing/GameplayRiskTests.cs.txt'
     'Tools/Testing/RewardRiskTests.cs.txt'
     'Tools/Testing/DesktopInputTests.cs.txt'
+    'Tools/Testing/HostLifecycleTests.cs.txt'
 )
 
 # Review only the explicit inputs. Scan text for common credential and service-access patterns.
@@ -90,7 +92,7 @@ foreach ($file in $files) {
     $destination = switch ($file) {
         'Tools/Testing/AdBoundary.cs.txt' { 'Assets/AdBoundary.cs' }
         'Tools/Testing/SandboxIdentity.cs.txt' { 'Assets/Editor/SandboxIdentity.cs' }
-        { $_ -in 'Tools/Testing/RiskFixture.cs.txt','Tools/Testing/GameplayRiskTests.cs.txt','Tools/Testing/RewardRiskTests.cs.txt','Tools/Testing/DesktopInputTests.cs.txt' } {
+        { $_ -in 'Tools/Testing/RiskFixture.cs.txt','Tools/Testing/GameplayRiskTests.cs.txt','Tools/Testing/RewardRiskTests.cs.txt','Tools/Testing/DesktopInputTests.cs.txt','Tools/Testing/HostLifecycleTests.cs.txt' } {
             'Assets/Tests/PlayMode/' + [IO.Path]::GetFileNameWithoutExtension($_)
         }
         default { $file }

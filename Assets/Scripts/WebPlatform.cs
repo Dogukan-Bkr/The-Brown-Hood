@@ -17,6 +17,32 @@ internal static class WebPlatform
     internal static string Language { get; private set; } = "en";
     internal static bool ExternalLinksAllowed { get; private set; }
 
+    private static PlatformModule subscribed;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void Connect()
+    {
+        if (subscribed != null) return;
+        subscribed = Bridge.platform;
+        subscribed.pauseStateChanged += HostLifecycle.SetHostPaused;
+        subscribed.audioStateChanged += HostLifecycle.SetAudioEnabled;
+        subscribed.gameObject.AddComponent<WebGLInputVisibility>();
+        // Capture the page state before scene Awake and playOnAwake, even without a menu.
+        int initial = WebGLInputVisibility.Connect();
+        HostLifecycle.Begin((initial & 1) != 0, (initial & 2) != 0, subscribed.isAudioEnabled);
+    }
+
+    internal static void Shutdown()
+    {
+        if (subscribed != null)
+        {
+            subscribed.pauseStateChanged -= HostLifecycle.SetHostPaused;
+            subscribed.audioStateChanged -= HostLifecycle.SetAudioEnabled;
+        }
+        subscribed = null;
+        HostLifecycle.End();
+    }
+
     [DllImport("__Internal")]
     private static extern int TBH_CanNotifyPlatform();
 

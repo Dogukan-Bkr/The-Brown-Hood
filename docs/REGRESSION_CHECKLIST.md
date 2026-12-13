@@ -94,3 +94,14 @@ Use the accepted Phase 3.5 evidence and record a fresh result for each candidate
 - [ ] Record visibility, rendered StartGame hit target, loader removal and a single GameReady call in fresh browser profiles. Keep SDK mock and portal results separate.
 - [ ] Repeat the 176 NUnit cases, separate JS suite, real arrow, focus, responsive matrix, iframe, keyboard, touch, shop and unavailable-ad checks. Preserve every failed run.
 - [ ] Recheck host pause/audio, real device ergonomics, iframe permissions and live portal policy in separately authorized work.
+
+## Phase 5.4 host lifecycle
+
+- [ ] Check the initial JS pause and audio getters and both typed event names against the current stable CDN. Test early mute, duplicate callbacks, invalid input, boot races and cleanup.
+- [ ] Combine menu, host, hidden and simulated presentation holds. Restore the actual time scale and pre-existing listener state. Verify no new instance, init or GameReady on resume.
+- [ ] Withhold movement, attack, aim, dash and joystick commands while held. Require fresh input. Check enemy damage, active arrows, attack recovery, dash, death and a new level.
+- [ ] Check startup and scene music, independent user mute, background audio, autoplay restrictions and host mute before the first sound.
+- [ ] Repeat the Level2 smith case at two frame loads. Record input, velocity, contacts and physics steps. Keep the exact-zero assertion.
+- [ ] Record resize, observer, scheduled frame, applied canvas and pointer mapping on the 1024 by 768 to 978 by 546 DPR 2 transition with pause open. Keep the original failure.
+- [ ] Repeat on a real portal and physical devices after privacy review and permission. Local events alone cannot close these checks.
+- [ ] Retain the final matrix failure at DPR 3, pause at 800 by 600. Record both the first sample after 960 by 600 and the next completed fit. Check the 1600 by 1000 buffer independently of CSS bounds.

@@ -19,6 +19,30 @@ public static class DesktopSceneRegression
     private static void Press(Keyboard keyboard, params Key[] keys) =>
         InputSystem.QueueStateEvent(keyboard, new KeyboardState(keys));
 
+    private static void TraceFocus(PlayerMovementController player, string phase)
+    {
+        var body = player.GetComponent<Rigidbody2D>();
+        var contacts = new ContactPoint2D[12];
+        int count = body.GetContacts(contacts);
+        var message = $"FOCUS {phase} frame={Time.frameCount} real={Time.realtimeSinceStartupAsDouble:R}" +
+            $" fixed={Time.fixedTimeAsDouble:R} step={Time.fixedDeltaTime:R} dt={Time.deltaTime:R}" +
+            $" input={Field<float>(player, "moveInput"):R} vx={body.linearVelocity.x:R}" +
+            $" vy={body.linearVelocity.y:R} knockback={player.backLeashCounter:R} contacts={count}";
+        for (int i = 0; i < count; i++)
+            message += $" normal=({contacts[i].normal.x:R},{contacts[i].normal.y:R})";
+        Debug.Log(message);
+    }
+
+    private static IEnumerator TracePhysics(PlayerMovementController player)
+    {
+        var fixedStep = new WaitForFixedUpdate();
+        for (int i = 1; i <= 3; i++)
+        {
+            yield return fixedStep;
+            TraceFocus(player, "postPhysics" + i);
+        }
+    }
+
     public static IEnumerator Checks()
     {
         var originalSettings = InputSystem.settings;
@@ -118,8 +142,14 @@ public static class DesktopSceneRegression
             yield return null;
             Press(keyboard, Key.D);
             yield return null;
+            TraceFocus(player, "before");
             player.SendMessage("OnApplicationFocus", false);
+            TraceFocus(player, "immediate");
+            player.StartCoroutine(TracePhysics(player));
+            if (System.Environment.GetEnvironmentVariable("TBH_QA_FOCUS_LOAD") == "1")
+                System.Threading.Thread.Sleep(75); // Isolated batch-only frame stall.
             yield return null;
+            TraceFocus(player, "assertion");
             Check(Field<float>(player, "moveInput") == 0 && player.GetComponent<Rigidbody2D>().linearVelocity.x == 0,
                 $"Focus loss clears motion input={Field<float>(player, "moveInput"):R}, velocity={player.GetComponent<Rigidbody2D>().linearVelocity.x:R}, knockback={player.backLeashCounter:R}");
             player.SendMessage("OnApplicationFocus", true);

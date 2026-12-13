@@ -61,6 +61,50 @@ public sealed class DesktopInputTests : RiskFixture
         if (movement.enabled) Call(player, "Update");
     }
 
+    [Test]
+    public void HostSuspensionClearsAndDisarmsTouchKeyboardAndQueuedActions()
+    {
+        var host = GameType("HostLifecycle");
+        void InvokeHost(string method, params object[] args) =>
+            host.GetMethod(method, System.Reflection.BindingFlags.NonPublic |
+                System.Reflection.BindingFlags.Static).Invoke(null, args);
+        var listener = AudioListener.pause;
+        try
+        {
+            InvokeHost("Begin", false, false, true);
+            var stick = Game("JoystickController");
+            Put(player, "joystick", stick);
+            Put(stick, "inputVector", Vector2.left);
+            Frame(Key.D);
+            Assert.That(body.linearVelocity.x, Is.EqualTo(8f));
+            Call(player, "SetJumpButtonState", true);
+            Call(player, "SetDashButtonState", true);
+            InvokeHost("SetHostPaused", true);
+            Call(player, "MoveRight");
+            Call(player, "SetJumpButtonState", true);
+            Call(player, "SetDashButtonState", true);
+            Frame(Key.D, Key.J, Key.Space, Key.LeftShift);
+            Assert.That(Read<float>(player, "moveInput"), Is.Zero);
+            Assert.That(Read<bool>(player, "jumpButtonPressed"), Is.False);
+            Assert.That(Read<bool>(player, "dashButtonPressed"), Is.False);
+            Assert.That(Read<Vector2>(stick, "inputVector"), Is.EqualTo(Vector2.zero));
+            Assert.That(body.linearVelocity, Is.EqualTo(Vector2.zero));
+            InvokeHost("SetHostPaused", false);
+            // This synchronous fixture pumps InputSystem manually. Advance the frame guard only.
+            Put(player, "resetFrame", -1);
+            Frame(Key.D);
+            Assert.That(body.linearVelocity.x, Is.Zero);
+            Frame();
+            Frame(Key.D);
+            Assert.That(body.linearVelocity.x, Is.EqualTo(8f));
+        }
+        finally
+        {
+            InvokeHost("End");
+            AudioListener.pause = listener;
+        }
+    }
+
     private GameObject TouchPanel()
     {
         var panel = NewObject("BottomPanel");

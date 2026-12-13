@@ -1,0 +1,208 @@
+using System;
+using System.Reflection;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+// Compiled only in the disposable Play Mode sandbox.
+public sealed class HostLifecycleTests : RiskFixture
+{
+    private const BindingFlags Static = BindingFlags.NonPublic | BindingFlags.Static;
+    private float volume, step;
+    private bool listenerPause;
+    private FieldInfo[] preferences;
+    private object[] original;
+
+    private static void Host(string method, params object[] args) =>
+        GameType("HostLifecycle").GetMethod(method, Static).Invoke(null, args);
+
+    [SetUp]
+    public void Begin()
+    {
+        volume = AudioListener.volume;
+        listenerPause = AudioListener.pause;
+        step = Time.fixedDeltaTime;
+        Time.timeScale = .35f;
+        AudioListener.volume = .62f;
+        AudioListener.pause = false;
+        preferences = Array.ConvertAll(new[] { "webMuted", "webMusicMuted", "webVolume" },
+            name => GameType("AudioManager").GetField(name, Static));
+        original = Array.ConvertAll(preferences, field => field.GetValue(null));
+        Host("Begin", false, false, true);
+    }
+
+    [TearDown]
+    public void End()
+    {
+        try { Host("End"); }
+        finally
+        {
+            AudioListener.volume = volume;
+            AudioListener.pause = listenerPause;
+            for (int i = 0; i < preferences.Length; i++) preferences[i].SetValue(null, original[i]);
+        }
+    }
+
+    [Test]
+    public void DuplicatePauseAndResumeRestoreOnlyTheOriginalScale()
+    {
+        Host("SetHostPaused", true);
+        Host("SetHostPaused", true);
+        Assert.That(Time.timeScale, Is.Zero);
+        Assert.That(AudioListener.pause);
+        Host("SetHostPaused", false);
+        Host("SetHostPaused", false);
+        Assert.That(Time.timeScale, Is.EqualTo(.35f));
+        Assert.That(Time.fixedDeltaTime, Is.EqualTo(step));
+        Assert.That(AudioListener.pause, Is.False);
+    }
+
+    [TestCase("SetHostPaused", "SetHidden")]
+    [TestCase("SetHidden", "SetHostPaused")]
+    [TestCase("SetHostPaused", "SetMenu")]
+    [TestCase("SetMenu", "SetHostPaused")]
+    [TestCase("SetPresentation", "SetHidden")]
+    [TestCase("SetMenu", "SetPresentation")]
+    public void RemovingOneOwnerCannotResumeAnother(string first, string second)
+    {
+        Host(first, true);
+        Host(second, true);
+        Host(first, false);
+        Assert.That(Time.timeScale, Is.Zero);
+        Assert.That(AudioListener.pause);
+        Host(second, false);
+        Assert.That(Time.timeScale, Is.EqualTo(.35f));
+        Assert.That(AudioListener.pause, Is.False);
+    }
+
+    [Test]
+    public void MenuPanelRemainsOpenOnHostResume()
+    {
+        Put(ui, "pausePanel", NewObject("User pause"));
+        Call(ui, "OpenPausePanel");
+        Host("SetHostPaused", true);
+        Host("SetHostPaused", false);
+        Assert.That(Read<GameObject>(ui, "pausePanel").activeSelf);
+        Assert.That(Time.timeScale, Is.Zero);
+        Call(ui, "ClosePausePanel");
+        Assert.That(Time.timeScale, Is.EqualTo(.35f));
+    }
+
+    [Test]
+    public void TransitionReleasesOnlyMenuAndRetainsMute()
+    {
+        Host("SetMenu", true);
+        Host("SetHostPaused", true);
+        Host("SetAudioEnabled", false);
+        Host("OnSceneChanged", default(Scene), default(Scene));
+        Assert.That(Time.timeScale, Is.Zero);
+        Host("SetHostPaused", false);
+        Assert.That(Time.timeScale, Is.EqualTo(.35f));
+        Assert.That(AudioListener.pause);
+    }
+
+    [Test]
+    public void InitialMuteIsEffectiveBeforeSourceAwake()
+    {
+        Host("End");
+        Host("Begin", false, false, false);
+        Assert.That(AudioListener.pause);
+        var source = NewObject("First scene music").AddComponent<AudioSource>();
+        Assert.That(source.ignoreListenerPause, Is.False);
+        Assert.That(AudioListener.volume, Is.EqualTo(.62f).Within(.00001f));
+        Assert.That(Time.timeScale, Is.EqualTo(.35f));
+    }
+
+    [Test]
+    public void UserMuteSurvivesHostUnmuteAndNewSceneManager()
+    {
+        var audio = Game("AudioManager");
+        Call(audio, "Awake");
+        Call(audio, "ToggleAllSounds");
+        Host("SetAudioEnabled", false);
+        var next = Game("AudioManager");
+        Call(next, "Awake");
+        Host("SetAudioEnabled", true);
+        Assert.That(AudioListener.volume, Is.Zero);
+        Call(next, "ToggleAllSounds");
+        Assert.That(AudioListener.volume, Is.EqualTo(.62f).Within(.00001f));
+    }
+
+    [Test]
+    public void MusicPreferenceAndSourceLevelOutliveRepeatedHostEvents()
+    {
+        var audio = Game("AudioManager");
+        var music = audio.gameObject.AddComponent<AudioSource>();
+        music.volume = .41f;
+        Put(audio, "musicSource", music);
+        Call(audio, "Awake");
+        Call(audio, "ToggleMusic");
+        Host("SetAudioEnabled", false);
+        Host("SetAudioEnabled", false);
+        Host("SetAudioEnabled", true);
+        Assert.That(music.volume, Is.Zero);
+        Call(audio, "ToggleMusic");
+        Assert.That(music.volume, Is.EqualTo(.41f).Within(.00001f));
+        Assert.That(music.isPlaying, Is.False);
+    }
+
+    [Test]
+    public void MuteAndHiddenAreIndependentAndNeitherChangesUserVolume()
+    {
+        Host("SetAudioEnabled", false);
+        Host("SetHidden", true);
+        Host("SetAudioEnabled", true);
+        Assert.That(AudioListener.pause);
+        Host("SetHidden", false);
+        Assert.That(AudioListener.pause, Is.False);
+        Assert.That(AudioListener.volume, Is.EqualTo(.62f).Within(.00001f));
+    }
+
+    [Test]
+    public void ShutdownRestoresExistingZeroScaleAndExternalListenerHold()
+    {
+        Host("End");
+        Time.timeScale = 0f;
+        AudioListener.pause = true;
+        Host("Begin", true, true, false);
+        Host("End");
+        Host("End");
+        Host("SetHostPaused", false);
+        Assert.That(Time.timeScale, Is.Zero);
+        Assert.That(AudioListener.pause);
+    }
+
+    [Test]
+    public void HostBlocksDamageWithoutChangingHealthOrCheckpoint()
+    {
+        var health = Game("PlayerHealthController");
+        Put(health, "currentHP", 2);
+        Host("SetHostPaused", true);
+        Call(health, "TakeDamage", 4);
+        Assert.That(Read<int>(health, "currentHP"), Is.EqualTo(2));
+        Assert.That(Read<bool>(health, "respawning"), Is.False);
+    }
+
+    [Test]
+    public void AimedWorldActionCannotStartOrSpendWhileHidden()
+    {
+        var aim = Game("ShotModeController");
+        var owner = NewObject("Equipped bow");
+        var bow = Game("BowController", owner);
+        var singleton = bow.GetType().GetField("instance");
+        var previous = singleton.GetValue(null);
+        try
+        {
+            singleton.SetValue(null, bow);
+            Put(aim, "isShotMode", true);
+            Put(aim, "bowPlayer", owner);
+            Put(manager, "arrowCount", 4);
+            Host("SetHidden", true);
+            owner.SetActive(true);
+            Call(aim, "Fire");
+            Assert.That(Read<bool>(bow, "isShooting"), Is.False);
+            Assert.That(Read<int>(manager, "arrowCount"), Is.EqualTo(4));
+        }
+        finally { singleton.SetValue(null, previous); }
+    }
+}

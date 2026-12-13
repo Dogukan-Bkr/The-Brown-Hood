@@ -30,6 +30,7 @@ public class ShotModeController : MonoBehaviour
 
     public void ToggleShotMode()
     {
+        if (HostLifecycle.Paused) return;
         isShotMode = !isShotMode;
 
         if (isShotMode)

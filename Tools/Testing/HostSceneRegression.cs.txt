@@ -1,0 +1,132 @@
+using System.Collections;
+using System.Linq;
+using System.Reflection;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using static IsolatedSceneRun;
+
+// Install in the isolated full project's Editor directory only. No browser or SDK dependency.
+public static class HostSceneRegression
+{
+    public static void Run() => Start("Level2", nameof(HostSceneRegression));
+
+    private static void Host(string method, params object[] args) =>
+        typeof(GameManager).Assembly.GetType("HostLifecycle", true)
+            .GetMethod(method, BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, args);
+
+    private static T Field<T>(object owner, string name) =>
+        (T)owner.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(owner);
+
+    public static IEnumerator Checks()
+    {
+        var initialScale = Time.timeScale;
+        var volume = AudioListener.volume;
+        bool listener = AudioListener.pause;
+        GameObject arrow = null;
+        try
+        {
+            var player = PlayerMovementController.instance;
+            player.SendMessage("OnApplicationFocus", true);
+            yield return null;
+            var body = player.GetComponent<Rigidbody2D>();
+            var health = PlayerHealthController.instance;
+            var ui = UIController.instance;
+            var sources = Object.FindObjectsByType<AudioSource>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            Check(sources.Any(s => s.playOnAwake && s.clip != null), "Scene has authored play-on-awake audio");
+            Check(!sources.Any(s => s.ignoreListenerPause), "No scene source bypasses listener pause");
+            var music = sources.First(s => s.playOnAwake && s.clip != null);
+            var clip = music.clip;
+            var enemy = Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None)
+                .First(m => m is BatController || m is BeeController || m is BoarController || m is SpiderController);
+            Host("Begin", false, false, true);
+            player.OnSpearButtonClick();
+            yield return null;
+            var spear = SpearController.instance;
+            spear.OnAttackButtonPressed();
+            spear.SpearAttack();
+            Check(spear.isAttacking, "Spear cooldown running");
+            Host("SetHostPaused", true);
+            float frozen = Time.time, fixedTime = Time.fixedTime;
+            var position = body.position;
+            var other = enemy.transform.position;
+            var hp = health.currentHP;
+            player.MoveRight();
+            player.SetDashButtonState(true);
+            player.SetJumpButtonState(true);
+            spear.OnAttackButtonPressed();
+            health.TakeDamage(1);
+            double end = Time.realtimeSinceStartupAsDouble + .75;
+            while (Time.realtimeSinceStartupAsDouble < end) yield return null;
+            Check(Time.time == frozen && Time.fixedTime == fixedTime && body.position == position,
+                "Host holds simulation and player");
+            Check(enemy.transform.position == other && health.currentHP == hp, "Enemy and damage held");
+            Check(spear.isAttacking && !Field<bool>(spear, "isButtonPressed"), "Scaled melee recovery frozen, no queued press");
+            Check(!Field<bool>(player, "dashButtonPressed") && !Field<bool>(player, "jumpButtonPressed") &&
+                Field<float>(player, "moveInput") == 0, "Touch requests rejected during suspension");
+            Check(AudioListener.pause && AudioListener.volume == volume, "Listener paused without changing volume");
+            ui.OpenPausePanel();
+            Host("SetHostPaused", false);
+            Check(ui.pausePanel.activeSelf && Time.timeScale == 0, "User pause survives host resume");
+            Host("SetHidden", true);
+            ui.ClosePausePanel();
+            Check(Time.timeScale == 0, "Closing menu respects hidden tab");
+            Host("SetAudioEnabled", false);
+            Host("SetHidden", false);
+            Check(Time.timeScale == initialScale && AudioListener.pause, "Resume respects host mute");
+            Host("SetAudioEnabled", true);
+            Check(AudioListener.pause == listener && music.clip == clip, "Release keeps authored clip and listener baseline");
+            float until = Time.time + .8f;
+            while (Time.time < until) yield return null;
+            Check(!spear.isAttacking, "Melee recovers after resume");
+            player.SetDashButtonState(true);
+            player.DashButtonPressed();
+            Check(Field<bool>(player, "isDashing"), "Dash started");
+            var time = Field<float>(player, "dashTime");
+            Host("SetHostPaused", true);
+            for (int i = 0; i < 4; i++) yield return null;
+            Check(time == Field<float>(player, "dashTime"), "Dash time held");
+            Host("SetHostPaused", false);
+            until = Time.time + .8f;
+            while (Time.time < until) yield return null;
+            Check(!Field<bool>(player, "isDashing"), "Dash completes after resume");
+            var bow = player.GetComponentInChildren<BowController>(true);
+            var prefab = (GameObject)new SerializedObject(bow).FindProperty("arrowPrefab").objectReferenceValue;
+            arrow = Object.Instantiate(prefab, new Vector3(0, 80, 0), Quaternion.identity);
+            var flight = arrow.GetComponent<Rigidbody2D>();
+            flight.linearVelocity = Vector2.right * 4;
+            float from = flight.position.x;
+            until = Time.time + .12f;
+            while (Time.time < until) yield return null;
+            Check(flight.position.x > from, "Real arrow in flight");
+            Host("SetHostPaused", true);
+            var point = flight.position;
+            end = Time.realtimeSinceStartupAsDouble + .25;
+            while (Time.realtimeSinceStartupAsDouble < end) yield return null;
+            Check(flight.position == point, "Active arrow frozen");
+            health.Die();
+            Check(!Field<bool>(player, "isDead") && !Field<bool>(health, "respawning") &&
+                health.currentHP > 0 && Time.timeScale == 0, "Forced respawn cannot release host pause");
+            ui.OpenPausePanel();
+            Host("SetAudioEnabled", false);
+            SceneManager.LoadScene("Level1");
+            while (SceneManager.GetActiveScene().name != "Level1") yield return null;
+            yield return null;
+            Check(Time.timeScale == 0 && AudioListener.pause, "Host lock survives scene change");
+            Host("SetHostPaused", false);
+            Check(Time.timeScale == initialScale && !UIController.instance.pausePanel.activeSelf,
+                "Scene drops old local menu only");
+            Check(AudioListener.pause && AudioListener.volume == volume, "Mute survives transition");
+            Host("SetAudioEnabled", true);
+            Check(AudioListener.pause == listener, "New scene permitted to play audio");
+        }
+        finally
+        {
+            if (arrow != null) Object.Destroy(arrow);
+            Host("End");
+            Time.timeScale = initialScale;
+            AudioListener.volume = volume;
+            AudioListener.pause = listener;
+        }
+    }
+}

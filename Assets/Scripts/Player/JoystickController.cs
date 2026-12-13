@@ -8,6 +8,7 @@ public class JoystickController : MonoBehaviour, IDragHandler, IPointerUpHandler
     public RectTransform joystickPoint;
 
     private Vector2 inputVector;
+    private bool dragging;
 
     public float Horizontal => inputVector.x;
     public float Vertical => inputVector.y;
@@ -15,6 +16,7 @@ public class JoystickController : MonoBehaviour, IDragHandler, IPointerUpHandler
 
     public void OnDrag(PointerEventData eventData)
     {
+        if (HostLifecycle.Active && (!dragging || HostLifecycle.Paused)) return;
         Vector2 pos;
         RectTransformUtility.ScreenPointToLocalPointInRectangle(
             joystickBackground, eventData.position, eventData.pressEventCamera, out pos);
@@ -29,6 +31,7 @@ public class JoystickController : MonoBehaviour, IDragHandler, IPointerUpHandler
 
     public void OnPointerDown(PointerEventData eventData)
     {
+        dragging = !HostLifecycle.Paused;
         OnDrag(eventData);
     }
 
@@ -36,6 +39,7 @@ public class JoystickController : MonoBehaviour, IDragHandler, IPointerUpHandler
 
     internal void Release()
     {
+        dragging = false;
         inputVector = Vector2.zero;
         if (joystickPoint != null) joystickPoint.anchoredPosition = Vector2.zero;
     }

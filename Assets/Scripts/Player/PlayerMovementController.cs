@@ -19,9 +19,9 @@ public class PlayerMovementController : MonoBehaviour
         (UIController.instance != null && UIController.instance.pausePanel != null &&
             UIController.instance.pausePanel.activeInHierarchy);
 
-    private bool CommandsBlocked => isDead || unfocused || paused || ModalOpen;
+    private bool CommandsBlocked => HostLifecycle.Paused || isDead || unfocused || paused || ModalOpen;
     internal static bool AttackBlocked => instance != null && instance.CommandsBlocked;
-    internal static bool InputBlocked => instance != null && instance.isDead;
+    internal static bool InputBlocked => HostLifecycle.Paused || (instance != null && instance.isDead);
     public GameObject normalPlayer, swordPlayer, spearPlayer, bowPlayer;
     public WeaponType currentWeapon = WeaponType.None;
     // UI panelleri
@@ -98,18 +98,13 @@ public class PlayerMovementController : MonoBehaviour
     {
         desktop ??= new DesktopInputController();
         desktop.Enable();
-#if UNITY_WEBGL && !UNITY_EDITOR
-        WebGLInputVisibility.Start();
-#endif
+        if (HostLifecycle.Paused) OnPauseBoundary();
     }
 
     private void OnDisable()
     {
         ClearInput();
         desktop?.Disable();
-#if UNITY_WEBGL && !UNITY_EDITOR
-        if (instance == this) WebGLInputVisibility.Stop();
-#endif
     }
 
     private void OnDestroy() => desktop?.Dispose();
@@ -128,17 +123,19 @@ public class PlayerMovementController : MonoBehaviour
         if (paused) ClearInput();
     }
 
+    internal void OnPauseBoundary() => ClearInput();
+
     private void ClearInput()
     {
         resetFrame = Time.frameCount;
-        if (rb != null && !isDead && backLeashCounter <= 0)
+        if (rb != null && !isDead && backLeashCounter <= 0 && !(HostLifecycle.Active && isDashing))
             rb.linearVelocity = new Vector2(0f, isClimbing ? 0f : rb.linearVelocity.y);
         desktop?.Reset();
         buttonDirection = Vector2.zero;
         moveInput = verticalInput = 0;
         jumpButtonPressed = dashButtonPressed = false;
         if (joystick != null) joystick.Release();
-        if (keyboardClimbing) SetClimbButtonState(false);
+        if (keyboardClimbing || (HostLifecycle.Paused && isClimbing)) SetClimbButtonState(false);
         keyboardClimbing = false;
         if (instance != this) return;
         if (SwordController.instance != null) SwordController.instance.ClearPress();
@@ -181,7 +178,7 @@ public class PlayerMovementController : MonoBehaviour
 
     internal bool TryInteract()
     {
-        if (!canOpenPanel || (!isNearBlackSmith && !isNearTent)) return false;
+        if (HostLifecycle.Paused || !canOpenPanel || (!isNearBlackSmith && !isNearTent)) return false;
         if (isNearBlackSmith) OpenBlacksmithPanel();
         else OpenTentPanel();
         if (UIController.instance != null) UIController.instance.RefreshTouchControls();
@@ -241,7 +238,8 @@ public class PlayerMovementController : MonoBehaviour
             return;
         }
 #endif
-        if (isDead || unfocused || paused) return;
+        if (isDead || unfocused || paused || HostLifecycle.ExternalPause) return;
+        if (HostLifecycle.Active && Time.frameCount == resetFrame) return;
         if (ModalOpen)
         {
             ClearInput();

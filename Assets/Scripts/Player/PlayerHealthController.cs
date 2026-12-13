@@ -28,7 +28,7 @@ public class PlayerHealthController : MonoBehaviour
 
     public void TakeDamage(int damage)
     {
-        if (respawning) return;
+        if (HostLifecycle.Paused || respawning) return;
         currentHP -= damage;
         if (currentHP <= 0) Respawn(damage);
         else ReportDamage(damage);

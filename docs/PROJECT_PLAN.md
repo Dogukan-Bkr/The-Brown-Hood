@@ -62,6 +62,12 @@ The implementation and isolated validation use BrownHoodResponsive. Production n
 
 Activation commit `2e067a9` selected BrownHoodResponsive. Phase 5.3 adds the Bridge startup and first interactive frame signal. Local mock verification cannot establish host readiness or moderation acceptance.
 
-Phase 5.4 remains pending approval. Read the initial host audio policy, then bridge audio_state_changed and pause_state_changed to the corresponding Unity events and unsubscribe on disposal. Combine host pause, document visibility, game menu pause and future ad presentation as independent reasons. Preserve the player's sound preference and previous time scale. Reuse WebGLInputVisibility to clear held input and require a fresh press. Test overlapping reasons, transitions, repeated events and return from a hidden tab. Never repeat GameReady when play resumes.
+Phase 5.4 was subsequently authorized for the following work. Read the initial host audio policy, then bridge audio_state_changed and pause_state_changed to the corresponding Unity events and unsubscribe on disposal. Combine host pause, document visibility, game menu pause and future ad presentation as independent reasons. Preserve the player's sound preference and previous time scale. Reuse WebGLInputVisibility to clear held input and require a fresh press. Test overlapping reasons, transitions, repeated events and return from a hidden tab. Never repeat GameReady when play resumes.
 
 Phase 5.5 remains separate. Keep null rewards on WebGL until the new provider has independent host tests. A future ad pause cannot grant a reward, bypass transaction ownership, or clear a different pause reason. Storage, localization, distribution and monetization approvals remain separate.
+
+## Phase 5.4 handoff
+
+Keep host policy, local layout and actual distribution approval separate. Verify pause, visibility, initial mute and return from background on the authorized host and physical hardware. Review telemetry and guest storage before any live host session.
+
+Phase 5.5 needs separate approval. A future ad presentation may acquire HostLifecycle.SetPresentation(true) only for its own active presentation. Release that same reason on every terminal path, including failure, close, disposal and an unscaled watchdog. A stale callback must never release another presentation. A host resume cannot override the menu, hidden state or presentation. Leave audio permission and user sound settings intact. Keep settlement with RewardTransaction. Neither pause nor resume grants a reward. WebGL still uses the null provider.

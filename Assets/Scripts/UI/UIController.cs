@@ -316,26 +316,26 @@ public class UIController : MonoBehaviour
     {
         pausePanel.SetActive(true);
         RefreshTouchControls();
-        Time.timeScale = 0;
+        HostLifecycle.SetMenu(true);
     }
 
     public void ClosePausePanel()
     {
         pausePanel.SetActive(false);
         RefreshTouchControls();
-        Time.timeScale = 1;
+        HostLifecycle.SetMenu(false);
     }
 
     public void Replay()
     {
-        Time.timeScale = 1;
+        HostLifecycle.SetMenu(false);
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 
     public void LoadMainMenu()
     {
         SceneManager.LoadScene(0);
-        Time.timeScale = 1;
+        HostLifecycle.SetMenu(false);
     }
 
     public void CloseBlacksmithPanel()

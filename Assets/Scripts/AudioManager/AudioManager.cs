@@ -13,6 +13,10 @@ public class AudioManager : MonoBehaviour
     private float initialVolume = 1f;         // Tüm sistem sesi için
     private float initialMusicVolume = 1f;    // Müzik özel sesi için
 
+    // Scene-local sources, session-local web preferences. Host events never write these.
+    private static bool webMuted, webMusicMuted;
+    private static float webVolume;
+
     private void Awake()
     {
         instance = this;
@@ -23,6 +27,18 @@ public class AudioManager : MonoBehaviour
         if (musicSource != null)
         {
             initialMusicVolume = musicSource.volume;
+        }
+
+        if (HostLifecycle.Active)
+        {
+            isMuted = webMuted;
+            isMusicMuted = webMusicMuted;
+            if (isMuted)
+            {
+                initialVolume = webVolume;
+                AudioListener.volume = 0f;
+            }
+            if (isMusicMuted && musicSource != null) musicSource.volume = 0f;
         }
     }
 
@@ -54,6 +70,11 @@ public class AudioManager : MonoBehaviour
     public void ToggleAllSounds()
     {
         isMuted = !isMuted;
+        if (HostLifecycle.Active)
+        {
+            webMuted = isMuted;
+            if (isMuted) webVolume = AudioListener.volume;
+        }
 
         if (isMuted)
         {
@@ -77,6 +98,7 @@ public class AudioManager : MonoBehaviour
         }
 
         isMusicMuted = !isMusicMuted;
+        if (HostLifecycle.Active) webMusicMuted = isMusicMuted;
 
         if (isMusicMuted)
         {

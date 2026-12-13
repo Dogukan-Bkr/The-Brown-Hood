@@ -60,7 +60,7 @@ public class BoarController : MonoBehaviour, IDamageable
 
     private void Update()
     {
-        if (isDead) return;
+        if (HostLifecycle.Paused || isDead) return;
 
         if (!isAttackable)
         {

@@ -57,7 +57,7 @@ public class BeeController : MonoBehaviour, IDamageable
 
     private void Update()
     {
-        if (isDead) return;
+        if (HostLifecycle.Paused || isDead) return;
 
         float distanceToPlayer = Vector3.Distance(transform.position, targetPlayer.position);
 

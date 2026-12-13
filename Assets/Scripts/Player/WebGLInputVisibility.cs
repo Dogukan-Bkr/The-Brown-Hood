@@ -1,19 +1,30 @@
 #if UNITY_WEBGL && !UNITY_EDITOR
 using System.Runtime.InteropServices;
+using UnityEngine;
+using UnityEngine.Scripting;
 
-// Browser visibility can change without Unity receiving a focus callback.
-internal static class WebGLInputVisibility
+// Lives on the existing vendor object, including when no player or gameplay canvas exists.
+internal sealed class WebGLInputVisibility : MonoBehaviour
 {
     [DllImport("__Internal", EntryPoint = "TBH_GameplayCanvas")]
     internal static extern int GameplayCanvas(int active);
 
     [DllImport("__Internal", EntryPoint = "TBH_StartVisibilityWatch")]
-    internal static extern void Start();
+    internal static extern int Connect();
 
     [DllImport("__Internal", EntryPoint = "TBH_ConsumeHidden")]
     internal static extern int ConsumeHidden();
 
     [DllImport("__Internal", EntryPoint = "TBH_StopVisibilityWatch")]
-    internal static extern void Stop();
+    private static extern void Stop();
+
+    [Preserve]
+    private void OnPageHidden(string value) => HostLifecycle.SetHidden(value == "true");
+
+    private void OnDestroy()
+    {
+        Stop();
+        WebPlatform.Shutdown();
+    }
 }
 #endif

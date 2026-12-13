@@ -95,5 +95,6 @@ function startGame(config, reportProgress) {
     get('loading').hidden = true;
     fit();
     if (window.parent === window) focus();
+    return instance;
   });
 }

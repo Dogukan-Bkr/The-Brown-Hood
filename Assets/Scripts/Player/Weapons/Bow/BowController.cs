@@ -22,7 +22,7 @@ public class BowController : MonoBehaviour
 
     private void Update()
     {
-        if (!ShotModeController.instance.isShotMode) return; // Shot Mode aktif deðilse hiçbir þey yapma
+        if (HostLifecycle.Paused || !ShotModeController.instance.isShotMode) return; // Shot Mode aktif deðilse hiçbir þey yapma
 
         if (GameManager.instance.arrowCount < 1)
         {
