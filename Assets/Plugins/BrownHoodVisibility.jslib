@@ -1,4 +1,10 @@
 mergeInto(LibraryManager.library, {
+    TBH_GameplayCanvas: function (active) {
+        var canvas = Module['canvas'];
+        canvas.dataset.gameplay = active ? 'on' : 'off';
+        return canvas.dataset.touch === 'off' ? 0 : 1;
+    },
+
     TBH_StartVisibilityWatch: function () {
         if (Module['tbhVisibility']) return;
         var watch = { hidden: document.hidden, changed: function () {

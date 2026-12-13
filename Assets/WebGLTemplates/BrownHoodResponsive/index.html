@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1d130f">
+  <title>{{{ PRODUCT_NAME }}}</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="game">
+    <section id="stage" aria-label="The Brown Hood">
+      <canvas id="unity-canvas" width="{{{ WIDTH }}}" height="{{{ HEIGHT }}}" tabindex="0" aria-label="Game"></canvas>
+      <div id="loading" role="status">The Brown Hood<progress max="1" value="0"></progress></div>
+      <p id="rotate">Turn your screen sideways for a larger view.</p>
+    </section>
+    <nav aria-label="Game controls">
+      <strong>The Brown Hood</strong>
+      <button id="keys" aria-controls="guide" aria-expanded="false">Keys</button>
+      <button id="touch" aria-pressed="false">Touch</button>
+      <button id="fullscreen" aria-label="Full screen" title="Full screen">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 3H3v5M12 3h5v5M3 12v5h5M12 17h5v-5"/></svg>
+      </button>
+    </nav>
+    <aside id="guide" hidden>
+      <span><kbd>A D / ← →</kbd> Move</span><span><kbd>W S / ↑ ↓</kbd> Climb</span>
+      <span><kbd>Space</kbd> Jump</span><span><kbd>Left Shift</kbd> Dash</span>
+      <span><kbd>1 2 3</kbd> Weapon</span><span><kbd>J</kbd> Attack</span>
+      <span><kbd>K</kbd> Aim</span><span><kbd>Click / J</kbd> Fire</span>
+      <span><kbd>E</kbd> Interact</span><span><kbd>Esc</kbd> Close panel</span>
+    </aside>
+  </main>
+  <script src="Build/{{{ LOADER_FILENAME }}}"></script>
+  <script src="layout.js"></script>
+  <script>
+    startGame({
+      dataUrl: "Build/{{{ DATA_FILENAME }}}",
+      frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+#if USE_THREADS
+      workerUrl: "Build/{{{ WORKER_FILENAME }}}",
+#endif
+#if USE_WASM
+      codeUrl: "Build/{{{ CODE_FILENAME }}}",
+#endif
+#if SYMBOLS_FILENAME
+      symbolsUrl: "Build/{{{ SYMBOLS_FILENAME }}}",
+#endif
+      streamingAssetsUrl: "StreamingAssets",
+      companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+      productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+      productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+      matchWebGLToCanvasSize: false
+    });
+  </script>
+</body>
+</html>

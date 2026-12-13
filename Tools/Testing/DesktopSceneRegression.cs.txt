@@ -206,6 +206,44 @@ public static class DesktopSceneRegression
             player.dashButton.onClick.Invoke();
             yield return null;
             Check(Field<bool>(player, "isDashing"), "Mobile dash button");
+
+            // Additional presentation and shop checks after the original 31 checks.
+            SceneManager.LoadScene("Level2");
+            while (SceneManager.GetActiveScene().name != "Level2") yield return null;
+            yield return null;
+            player = PlayerMovementController.instance;
+            player.SendMessage("OnApplicationFocus", true);
+            ui = UIController.instance;
+            ui.SetTouchControlsVisible(0);
+            yield return null;
+            Check(!player.jumpButton.gameObject.activeInHierarchy, "Hidden touch actions");
+            Press(keyboard, Key.D, Key.Digit2);
+            yield return null;
+            Check(player.GetComponent<Rigidbody2D>().linearVelocity.x > 0 && player.spearPlayer.activeSelf,
+                "Desktop motion and weapon with controls hidden");
+            Press(keyboard, Key.J);
+            yield return null;
+            Check(SpearController.instance.isAttacking, "Melee with controls hidden");
+            Press(keyboard);
+            until = Time.time + .7f;
+            while (Time.time < until) yield return null;
+            ui.SetTouchControlsVisible(1);
+            Check(player.jumpButton.gameObject.activeInHierarchy && player.dashButton.gameObject.activeInHierarchy,
+                "Touch actions restored");
+            ui.OpenBlacksmithPanel();
+            var labels = ui.exchangeSpearForCoinButton.GetComponentsInChildren<TMPro.TMP_Text>(true);
+            Check(labels.Any(t => t.text == "1") && labels.Any(t => t.text == "10 Coin"),
+                "Exchange shows one spear for ten coins");
+            var game = GameManager.instance;
+            foreach (int count in new[] { 1, 2 })
+            {
+                game.spearCount = count;
+                int before = game.coinCount;
+                ui.exchangeSpearForCoinButton.onClick.Invoke();
+                Check(game.spearCount == count - 1 && game.coinCount == before + 10,
+                    $"Exchange from {count} spears applies one transaction");
+            }
+            ui.CloseBlacksmithPanel();
         }
         finally
         {

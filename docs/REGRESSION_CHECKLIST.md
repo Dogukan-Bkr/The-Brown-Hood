@@ -76,3 +76,12 @@ Use the accepted Phase 3.5 evidence and record a fresh result for each candidate
 - [ ] On a physical Android test device, combine joystick drag, finger release, jump, dash, ladder, melee, ranged shots and UI taps. Repeat with a paired keyboard or hybrid touchscreen.
 - [ ] Check hardware layouts, key repeat, Enter vs Space with a selected control, pointer aim and natural level transitions. Hold a direction during tab switches, backgrounding, a lethal hit and respawn. Verify fresh input and sound on return.
 - [ ] Retest clipping, small viewports, mobile button visibility and the spear exchange graphic under the separately approved Phase 5.2 scope.
+
+## Phase 5.2 responsive WebGL checks
+
+- [ ] In a disposable WebGL build, verify the generated index includes the custom layout, correct Brotli headers and a single Unity loader. Check 978 by 546 and 752 by 521 first. Compare the whole canvas rectangle with the viewport and the document scroll extent.
+- [ ] Run menu, HUD, pause and smith at desktop, phone and tablet sizes for DPR 1, 2 and 3. Keep the 8:5 view and buffer cap. Inspect corners, legibility, small touch targets, rotation, browser bars and cutouts separately.
+- [ ] Use Touch to switch presentation with a direction held and again while a modal is open. Verify the stick is released, no shot or extra jump occurs, controls do not cover the panel and closing it restores the chosen mode. Preserve shot-mode restrictions.
+- [ ] Open the smith with E and with a tap. Check the center offer reads one spear for ten coins and applies once from inventories of one and two spears. Check a normal purchase and the unavailable notice without an ad provider.
+- [ ] Hold a direction across resize, fullscreen and a hidden tab. Use a visible aim control for the UI click and check ammunition before and after one world click. Repeat the exact Editor focus assertion and keep every failed attempt.
+- [ ] Test both fullscreen permission policies in a local iframe. Confirm that game keys do not scroll the host. Repeat on a physical phone, hybrid input device and a real approved host before release.

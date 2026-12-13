@@ -49,6 +49,56 @@ public class UIController : MonoBehaviour
     private void Start()
     {
         InitializeShop(RewardedAdProviders.Create());
+#if UNITY_WEBGL && !UNITY_EDITOR
+        // Leave the authored Android layout intact. Scale each panel only once.
+        EnlargePanel(blacksmithPanel, 1.55f);
+        EnlargePanel(tentPanel, 1.55f);
+        EnlargePanel(pausePanel, 1.45f);
+        SetTouchControlsVisible(WebGLInputVisibility.GameplayCanvas(1));
+#endif
+    }
+
+    private static void EnlargePanel(GameObject panel, float factor)
+    {
+        if (panel != null) panel.transform.localScale *= factor;
+    }
+
+    private bool? touchPreference;
+
+    // The Web template sends changes only while the gameplay Canvas is alive.
+    [UnityEngine.Scripting.Preserve]
+    public void SetTouchControlsVisible(int value)
+    {
+        touchPreference = value != 0;
+        RefreshTouchControls();
+    }
+
+    internal void RefreshTouchControls()
+    {
+        // Android keeps the authored presentation. Modal panels temporarily cover the controls.
+        if (!touchPreference.HasValue) return;
+        bool visible = touchPreference.Value &&
+            !(pausePanel != null && pausePanel.activeInHierarchy) &&
+            !(blacksmithPanel != null && blacksmithPanel.activeInHierarchy) &&
+            !(tentPanel != null && tentPanel.activeInHierarchy);
+        var controls = transform.Find("BottomPanel");
+        var selector = transform.Find("UpperPanel/Joystick");
+        if (controls != null && controls.gameObject.activeSelf != visible)
+        {
+            if (!visible)
+            {
+                var stick = controls.GetComponentInChildren<JoystickController>(true);
+                if (stick != null) stick.Release();
+                var player = PlayerMovementController.instance;
+                if (player != null)
+                {
+                    player.StopMoving();
+                    player.StopClimbing();
+                }
+            }
+            controls.gameObject.SetActive(visible);
+        }
+        if (selector != null) selector.gameObject.SetActive(visible);
     }
 
     internal void InitializeShop(IRewardedAdProvider provider)
@@ -103,6 +153,9 @@ public class UIController : MonoBehaviour
 
     private void OnDestroy()
     {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        if (instance == this) WebGLInputVisibility.GameplayCanvas(0);
+#endif
         RemoveRuntimeButtonListeners();
         showingReward?.EndPresentation(RewardedAdOutcome.Unavailable);
         showingReward = null;
@@ -215,7 +268,16 @@ public class UIController : MonoBehaviour
         if (Event.current.type != EventType.Repaint) return;
         var safe = Screen.safeArea;
         float width = Mathf.Min(safe.width, 440);
+#if UNITY_WEBGL && !UNITY_EDITOR
+        var matrix = GUI.matrix;
+        float scale = Mathf.Clamp(safe.width / 760f, 0.8f, 2.5f);
+        GUIUtility.ScaleAroundPivot(Vector2.one * scale, new Vector2(safe.center.x, Screen.height - safe.yMax));
+        width = Mathf.Min(safe.width / scale, 440);
+#endif
         GUI.Box(new Rect(safe.center.x - width / 2, Screen.height - safe.yMax + 6, width, 34), fallbackAdMessage);
+#if UNITY_WEBGL && !UNITY_EDITOR
+        GUI.matrix = matrix;
+#endif
     }
 
     public void UpdateUI()
@@ -246,18 +308,21 @@ public class UIController : MonoBehaviour
     public void OpenBlacksmithPanel()
     {
         blacksmithPanel.SetActive(true);
+        RefreshTouchControls();
         PlayerMovementController.instance.StopPlayer();
     }
 
     public void OpenPausePanel()
     {
         pausePanel.SetActive(true);
+        RefreshTouchControls();
         Time.timeScale = 0;
     }
 
     public void ClosePausePanel()
     {
         pausePanel.SetActive(false);
+        RefreshTouchControls();
         Time.timeScale = 1;
     }
 
@@ -276,18 +341,21 @@ public class UIController : MonoBehaviour
     public void CloseBlacksmithPanel()
     {
         if (blacksmithPanel.activeSelf) blacksmithPanel.SetActive(false);
+        RefreshTouchControls();
         PlayerMovementController.instance.ResumeMovement();
     }
 
     public void OpenTentPanel()
     {
         tentPanel.SetActive(true);
+        RefreshTouchControls();
         PlayerMovementController.instance.StopPlayer();
     }
 
     public void CloseTentPanel()
     {
         tentPanel.SetActive(false);
+        RefreshTouchControls();
         PlayerMovementController.instance.ResumeMovement();
     }
 

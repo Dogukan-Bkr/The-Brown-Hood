@@ -147,12 +147,13 @@ public class PlayerMovementController : MonoBehaviour
 
     private void ReadDirection()
     {
-        bool buttons = moveButtonPanel.activeSelf;
+        bool buttons = moveButtonPanel.activeInHierarchy;
         if (!buttons) buttonDirection = Vector2.zero;
-        bool stick = moveJoystickPanel.activeSelf && joystick != null;
+        bool stick = moveJoystickPanel.activeInHierarchy && joystick != null;
         Vector2 mobile = stick ? joystick.Direction : buttonDirection;
         Vector2 keys = desktop != null ? desktop.DirectionInput() : Vector2.zero;
-        if ((!buttons && !stick) || mobile != Vector2.zero) keys = Vector2.zero;
+        // Presentation may hide both touch panels. Only shot mode locks directional input here.
+        if (ShotModeController.instance != null && ShotModeController.instance.isShotMode) keys = Vector2.zero;
         Vector2 directionInput = mobile != Vector2.zero ? mobile : keys;
         moveInput = directionInput.x;
         verticalInput = directionInput.y;
@@ -183,6 +184,7 @@ public class PlayerMovementController : MonoBehaviour
         if (!canOpenPanel || (!isNearBlackSmith && !isNearTent)) return false;
         if (isNearBlackSmith) OpenBlacksmithPanel();
         else OpenTentPanel();
+        if (UIController.instance != null) UIController.instance.RefreshTouchControls();
         lastPanelOpenTime = Time.time;
         canOpenPanel = false;
         return true;

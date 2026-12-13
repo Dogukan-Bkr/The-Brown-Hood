@@ -52,4 +52,8 @@ Use the Phase 4 acceptance report to separate the automation, platform build and
 
 The desktop adapter uses the mobile command paths. Retain the 167-case offline suite and run the separate shipped-arrow and input probes when changing controls, player lifecycle, the HUD or projectile references. Keep the Phase 4.9 historical gate intact.
 
-Phase 5.2 requires approval. Its proposed UI scope is the fixed Web canvas, viewport and orientation checks, touch control visibility on hybrid devices and the spear exchange graphic. Hardware QA, native test ads, host pause/audio and the Playgama integration remain separate decisions.
+The Phase 5.1 handoff required approval for Phase 5.2. The proposed UI scope is the fixed Web canvas, viewport and orientation checks, touch control visibility on hybrid devices and the spear exchange graphic. Hardware QA, native test ads, host pause/audio and the Playgama integration remain separate decisions.
+
+## Phase 5.2 responsive WebGL and adaptive UI
+
+The implementation and isolated validation use BrownHoodResponsive. The production player still selects the built-in Default template. Review the single WebGL template field separately from local ProjectSettings changes. Rebuild after approval and repeat the two historical viewport cases. Preserve the exact-zero focus failure record and repeat the same checks under load. Keep the small-screen, physical hardware and real portal gates open. Phase 5.3 requires a separate decision.

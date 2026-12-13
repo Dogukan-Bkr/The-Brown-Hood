@@ -91,3 +91,18 @@ Android APK SHA-256: `F63D7ACFF231CA176EEB3FF31E34EFA31DA2C1D2FE944511A381A9F6AE
 Samples describe a short, instrumented Editor Play Mode run. Rendering, input and native device performance require hardware measurements. Raw evidence is stored outside the repository in `phase49/kanit`.
 
 A separate Edge software-rendered Player run sampled JavaScript used heap of 9,011,700 bytes at loader completion, 10,001,112 at the Level1 HUD and 10,616,056 in the shop after focus returned. WASM linear memory capacity at those points was 69,730,304, 100,466,688 and 208,404,480 bytes. These samples exclude native browser and GPU memory and do not establish peak startup RSS.
+
+## Phase 5.2 isolated responsive build
+
+All 167 prior NUnit cases passed by full name. Nine new cases passed, for 28 Edit Mode and 148 Play Mode cases, 176 unique passes and no skips. The 27 targeted input cases overlap that total. The real arrow passed 24 checks twice. The first two real-scene runs each stopped after 17 passes at the exact-zero focus check. Two later runs completed all 31 prior and seven additional checks. The separate four-step menu/exit probe placed the player at the EnterScene exit trigger. No automatic route traversal or physical hardware result is implied.
+
+Unity 6000.4.0f1 built the six enabled WebGL scenes with the project template selected in a separate QA copy. The final cached build took 449.587 seconds and produced 37,911,811 bytes across seven files with no BuildReport errors or warnings. The Android and WebGL managed checks retained the AdMob and null provider branches respectively. Android packaging was outside this check.
+
+| Historical test | Default player | BrownHoodResponsive at DPR 1 |
+| --- | --- | --- |
+| Chrome 978 × 546 | 960 × 600, top −48 | 812.8 × 508 CSS, 816 × 510 buffer |
+| Opera GX 752 × 521 | 960 × 600, left −111.5, top −68 | 752 × 470 CSS, 752 × 470 buffer |
+
+The Chrome matrix covered 17 desktop, phone and tablet configurations at DPR 1, 2 and 3. All 204 menu, HUD, pause and shop samples fit their viewport with one observed game canvas and one WebGL context per page. The peak buffer was 2,304,000 pixels. Observed WASM capacity ranged from 69,730,304 to 208,404,480 bytes. The local iframe stopped triggering the early ResizeObserver dialog after deferring size writes. Opera GX entered and exited fullscreen with permission. Edge respected a denied policy. All input was synthetic. Keep hardware reachability, physical cutouts and real portal behavior open.
+
+The two historical clipping cases are resolved for the tested template. Production still selects Default pending explicit approval. Raw logs and images stay outside Git under `phase52/kanit`, including `viewport.tsv`, `browser-summary.json`, `release52.txt` and `NUnit-final.json`.

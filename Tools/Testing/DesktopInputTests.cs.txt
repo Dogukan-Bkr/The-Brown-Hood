@@ -61,6 +61,147 @@ public sealed class DesktopInputTests : RiskFixture
         if (movement.enabled) Call(player, "Update");
     }
 
+    private GameObject TouchPanel()
+    {
+        var panel = NewObject("BottomPanel");
+        panel.transform.SetParent(ui.transform, false);
+        Read<GameObject>(player, "moveButtonPanel").transform.SetParent(panel.transform, false);
+        Read<GameObject>(player, "moveJoystickPanel").transform.SetParent(panel.transform, false);
+        ((Behaviour)ui).enabled = false;
+        ui.gameObject.SetActive(true);
+        panel.SetActive(true);
+        return panel;
+    }
+
+    [Test]
+    public void HiddenTouchPanelAllowsKeyboardMotionJumpAndDash()
+    {
+        var panel = TouchPanel();
+        Call(ui, "SetTouchControlsVisible", 0);
+        Assert.That(panel.activeInHierarchy, Is.False);
+        Frame(Key.D, Key.Space);
+        Assert.That(body.linearVelocity, Is.EqualTo(new Vector2(8, 13)));
+        Frame(Key.LeftShift);
+        Assert.That(Read<bool>(player, "isDashing"), Is.True);
+    }
+
+    [Test]
+    public void HiddenMovementObjectsDoNotGrantMovementInShotMode()
+    {
+        Read<GameObject>(player, "moveButtonPanel").SetActive(false);
+        Frame(Key.A);
+        Assert.That(body.linearVelocity.x, Is.EqualTo(-8));
+        var aim = Game("ShotModeController");
+        var instance = aim.GetType().GetField("instance");
+        var prior = instance.GetValue(null);
+        try
+        {
+            SetSingleton("ShotModeController", aim);
+            Put(aim, "isShotMode", true);
+            Frame(Key.D);
+            Assert.That(body.linearVelocity.x, Is.Zero);
+        }
+        finally { instance.SetValue(null, prior); }
+    }
+
+    [Test]
+    public void PauseTemporarilyHidesTouchControlsAndHonorsTheCurrentPreference()
+    {
+        var panel = TouchPanel();
+        Put(ui, "pausePanel", NewObject("Pause"));
+        Call(ui, "SetTouchControlsVisible", 1);
+        Assert.That(panel.activeInHierarchy, Is.True);
+        Call(ui, "OpenPausePanel");
+        Assert.That(panel.activeInHierarchy, Is.False);
+        Call(ui, "ClosePausePanel");
+        Assert.That(panel.activeInHierarchy, Is.True);
+        Call(ui, "OpenPausePanel");
+        Call(ui, "SetTouchControlsVisible", 0);
+        Call(ui, "ClosePausePanel");
+        Assert.That(panel.activeInHierarchy, Is.False);
+    }
+
+    [Test]
+    public void HiddenTouchPanelCannotBypassPause()
+    {
+        TouchPanel();
+        var pause = NewObject("Pause");
+        Put(ui, "pausePanel", pause);
+        pause.SetActive(true);
+        Call(ui, "SetTouchControlsVisible", 0);
+        Frame(Key.D, Key.Space, Key.LeftShift);
+        Assert.That(body.linearVelocity, Is.EqualTo(Vector2.zero));
+        Assert.That(Read<int>(player, "jumpCount"), Is.Zero);
+        Assert.That(Read<bool>(player, "isDashing"), Is.False);
+    }
+
+    [Test]
+    public void TouchPresentationKeepsTheSelectedStickAndActionButtons()
+    {
+        var panel = TouchPanel();
+        var actions = NewObject("AttackPanel");
+        actions.transform.SetParent(panel.transform, false);
+        actions.SetActive(true);
+        var stickPanel = Read<GameObject>(player, "moveJoystickPanel");
+        stickPanel.SetActive(true);
+        Read<GameObject>(player, "moveButtonPanel").SetActive(false);
+        var stick = Game("JoystickController");
+        stick.transform.SetParent(stickPanel.transform, false);
+        Put(player, "joystick", stick);
+        Put(stick, "inputVector", Vector2.left);
+        Frame(Key.D);
+        Assert.That(body.linearVelocity.x, Is.EqualTo(-8));
+        Call(ui, "SetTouchControlsVisible", 0);
+        Frame(Key.D);
+        Assert.That(body.linearVelocity.x, Is.EqualTo(8));
+        Assert.That(Read<Vector2>(stick, "inputVector"), Is.EqualTo(Vector2.zero));
+        Call(ui, "SetTouchControlsVisible", 1);
+        Assert.That(stickPanel.activeInHierarchy && actions.activeInHierarchy, Is.True);
+        Assert.That(Read<GameObject>(player, "moveButtonPanel").activeSelf, Is.False);
+    }
+
+    [Test]
+    public void ChangingPresentationDoesNotRepeatInputOrSpendAmmunition()
+    {
+        TouchPanel();
+        Put(manager, "arrowCount", 3);
+        Put(manager, "spearCount", 2);
+        Frame(Key.Space);
+        foreach (int mode in new[] { 0, 0, 1, 1 })
+        {
+            Call(ui, "SetTouchControlsVisible", mode);
+            Frame(Key.Space);
+        }
+        Assert.That(Read<int>(player, "jumpCount"), Is.EqualTo(1));
+        Assert.That(Read<int>(manager, "arrowCount"), Is.EqualTo(3));
+        Assert.That(Read<int>(manager, "spearCount"), Is.EqualTo(2));
+    }
+
+    [Test]
+    public void PresentationChangeDuringFocusLossRequiresFreshInput()
+    {
+        TouchPanel();
+        Frame(Key.D);
+        Call(player, "OnApplicationFocus", false);
+        Call(ui, "SetTouchControlsVisible", 0);
+        Call(player, "OnApplicationFocus", true);
+        Frame(Key.D);
+        Assert.That(body.linearVelocity.x, Is.Zero);
+        Frame();
+        Frame(Key.A);
+        Assert.That(body.linearVelocity.x, Is.EqualTo(-8));
+    }
+
+    [TestCase(1), TestCase(2)]
+    public void ExchangeUsesExactlyOneSpearAndTenCoins(int startingSpears)
+    {
+        Put(manager, "coinCount", 7);
+        Put(manager, "spearCount", startingSpears);
+        Call(ui, "ExchangeSpearForCoin");
+        Assert.That(Read<int>(manager, "spearCount"), Is.EqualTo(startingSpears - 1));
+        Assert.That(Read<int>(manager, "coinCount"), Is.EqualTo(17));
+    }
+
     [TestCase(Key.A, -1), TestCase(Key.D, 1)]
     [TestCase(Key.LeftArrow, -1), TestCase(Key.RightArrow, 1)]
     public void DirectionAndRelease(Key key, int sign)
