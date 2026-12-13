@@ -7,6 +7,20 @@ public class PlayerMovementController : MonoBehaviour
 {
     public static PlayerMovementController instance;
     private bool isDead;
+    private DesktopInputController desktop;
+    private Vector2 buttonDirection;
+    private bool keyboardClimbing;
+    private bool unfocused;
+    private bool paused;
+    private int resetFrame = -1;
+
+    private bool ModalOpen => (blacksmithPanel != null && blacksmithPanel.activeInHierarchy) ||
+        (Tent != null && Tent.activeInHierarchy) ||
+        (UIController.instance != null && UIController.instance.pausePanel != null &&
+            UIController.instance.pausePanel.activeInHierarchy);
+
+    private bool CommandsBlocked => isDead || unfocused || paused || ModalOpen;
+    internal static bool AttackBlocked => instance != null && instance.CommandsBlocked;
     internal static bool InputBlocked => instance != null && instance.isDead;
     public GameObject normalPlayer, swordPlayer, spearPlayer, bowPlayer;
     public WeaponType currentWeapon = WeaponType.None;
@@ -79,6 +93,102 @@ public class PlayerMovementController : MonoBehaviour
     private bool canOpenPanel = true; // Panel açýlýp açýlamayacaðýný kontrol eder
     private float panelCooldownTime = 3f; // 3 saniye bekleme süresi
     private float lastPanelOpenTime = 0f; // Son panel açma zamaný
+
+    private void OnEnable()
+    {
+        desktop ??= new DesktopInputController();
+        desktop.Enable();
+#if UNITY_WEBGL && !UNITY_EDITOR
+        WebGLInputVisibility.Start();
+#endif
+    }
+
+    private void OnDisable()
+    {
+        ClearInput();
+        desktop?.Disable();
+#if UNITY_WEBGL && !UNITY_EDITOR
+        if (instance == this) WebGLInputVisibility.Stop();
+#endif
+    }
+
+    private void OnDestroy() => desktop?.Dispose();
+
+    private void OnApplicationFocus(bool focused)
+    {
+        if (focused && unfocused) desktop?.Reset();
+        unfocused = !focused;
+        if (unfocused) ClearInput();
+    }
+
+    private void OnApplicationPause(bool suspended)
+    {
+        if (!suspended && paused) desktop?.Reset();
+        paused = suspended;
+        if (paused) ClearInput();
+    }
+
+    private void ClearInput()
+    {
+        resetFrame = Time.frameCount;
+        if (rb != null && !isDead && backLeashCounter <= 0)
+            rb.linearVelocity = new Vector2(0f, isClimbing ? 0f : rb.linearVelocity.y);
+        desktop?.Reset();
+        buttonDirection = Vector2.zero;
+        moveInput = verticalInput = 0;
+        jumpButtonPressed = dashButtonPressed = false;
+        if (joystick != null) joystick.Release();
+        if (keyboardClimbing) SetClimbButtonState(false);
+        keyboardClimbing = false;
+        if (instance != this) return;
+        if (SwordController.instance != null) SwordController.instance.ClearPress();
+        if (SpearController.instance != null) SpearController.instance.ClearPress();
+    }
+
+    private void ReadDirection()
+    {
+        bool buttons = moveButtonPanel.activeSelf;
+        if (!buttons) buttonDirection = Vector2.zero;
+        bool stick = moveJoystickPanel.activeSelf && joystick != null;
+        Vector2 mobile = stick ? joystick.Direction : buttonDirection;
+        Vector2 keys = desktop != null ? desktop.DirectionInput() : Vector2.zero;
+        if ((!buttons && !stick) || mobile != Vector2.zero) keys = Vector2.zero;
+        Vector2 directionInput = mobile != Vector2.zero ? mobile : keys;
+        moveInput = directionInput.x;
+        verticalInput = directionInput.y;
+
+        if (keys.y != 0 && isOnLadder && !isClimbing)
+        {
+            SetClimbButtonState(true);
+            keyboardClimbing = isClimbing;
+        }
+        else if (keyboardClimbing && (keys.y == 0 || !isOnLadder))
+        {
+            keyboardClimbing = false;
+            SetClimbButtonState(false);
+        }
+    }
+
+    private void ClosePanel()
+    {
+        var ui = UIController.instance;
+        if (ui == null) return;
+        if (ui.pausePanel != null && ui.pausePanel.activeInHierarchy) ui.ClosePausePanel();
+        else if (blacksmithPanel != null && blacksmithPanel.activeInHierarchy) ui.CloseBlacksmithPanel();
+        else if (Tent != null && Tent.activeInHierarchy) ui.CloseTentPanel();
+    }
+
+    internal bool TryInteract()
+    {
+        if (!canOpenPanel || (!isNearBlackSmith && !isNearTent)) return false;
+        if (isNearBlackSmith) OpenBlacksmithPanel();
+        else OpenTentPanel();
+        lastPanelOpenTime = Time.time;
+        canOpenPanel = false;
+        return true;
+    }
+
+
     private void Start()
     {
         if (swordButton != null)
@@ -122,39 +232,31 @@ public class PlayerMovementController : MonoBehaviour
 
     void Update()
     {
-        if (isDead) return;
-        
-        if (backLeashCounter <= 0) // Geri itilme süresi dolduysa normal hareketi çalýþtýr
+#if UNITY_WEBGL && !UNITY_EDITOR
+        if (WebGLInputVisibility.ConsumeHidden() != 0)
         {
-            // Eðer joystick paneli aktifse joystick giriþlerini kontrol et
-            if (moveJoystickPanel.activeSelf && joystick != null)
-            {
-                if (joystick.Horizontal != 0 || joystick.Vertical != 0)
-                {
-                    moveInput = joystick.Horizontal;
-                    verticalInput = joystick.Vertical;
-                }
-                else
-                {
-                    // Joystick býrakýldýðýnda hareketi durdur
-                    moveInput = 0f;
-                    verticalInput = 0f;
-                }
-            }
-            // Eðer buton paneli aktifse buton giriþlerini kontrol et
-            else if (moveButtonPanel.activeSelf)
-            {
-                // Butonlar MoveLeft(), MoveRight() ve StopMoving() gibi metodlarla moveInput'u kontrol eder
-                // Bu metodlar UI butonlarýna atanmýþ olmalýdýr
-                // Örneðin: MoveLeft() çaðrýldýðýnda moveInput = -1f; yapýlýr
-            }
-            else
-            {
-                // Hiçbir panel aktif deðilse hareketi durdur
-                moveInput = 0f;
-                verticalInput = 0f;
-            }
+            ClearInput();
+            return;
+        }
+#endif
+        if (isDead || unfocused || paused) return;
+        if (ModalOpen)
+        {
+            ClearInput();
+            if (desktop != null && desktop.ClosePressed) ClosePanel();
+            return;
+        }
 
+        if (backLeashCounter <= 0)
+        {
+            if (Time.time - lastPanelOpenTime >= panelCooldownTime) canOpenPanel = true;
+            if (Time.frameCount != resetFrame) desktop?.Dispatch(this);
+            if (ModalOpen)
+            {
+                ClearInput();
+                return;
+            }
+            ReadDirection();
 
             isGrounded = Physics2D.Raycast(groundCheck.position, Vector2.down, groundCheckDistance, groundLayer);
 
@@ -186,30 +288,6 @@ public class PlayerMovementController : MonoBehaviour
             Climb();
             HandleWeaponAttack();
 
-
-            // BlackSmith panelini açma kontrolü
-            // Eðer 3 saniyelik süre geçmiþse, panel açýlabilir
-            if (Time.time - lastPanelOpenTime >= panelCooldownTime)
-            {
-                canOpenPanel = true;
-            }
-
-            // Blacksmith panelini açma
-            if (isNearBlackSmith && Input.GetMouseButtonDown(0) && canOpenPanel)
-            {
-                OpenBlacksmithPanel();
-                lastPanelOpenTime = Time.time; // Panel açýldý, zamaný kaydet
-                canOpenPanel = false; // Panel açýlana kadar bekle
-            }
-            // Tent panelini açma
-            else if (isNearTent && Input.GetMouseButtonDown(0) && canOpenPanel)
-            {
-                OpenTentPanel();
-                lastPanelOpenTime = Time.time; // Panel açýldý, zamaný kaydet
-                canOpenPanel = false; // Panel açýlana kadar bekle
-            }
-
-            // Geri itilme (back leash) sonrasý saydamlýk sýfýrlanýyor
             if (normalPlayer.activeSelf)
             {
                 normalSpriteRenderer.color = new Color(normalSpriteRenderer.color.r, normalSpriteRenderer.color.g, normalSpriteRenderer.color.b, 1f);
@@ -261,7 +339,7 @@ public class PlayerMovementController : MonoBehaviour
 
     public void OnSwordButtonClick()
     {
-        if (isDead) return;
+        if (CommandsBlocked) return;
         if (GameManager.instance != null && !isClimbing && !isDashing && weaponSwitchTime <= 0 && qTime <= 0)
         {
             // Saldýrý sýrasýnda silah deðiþtirmeyi engelle
@@ -284,7 +362,7 @@ public class PlayerMovementController : MonoBehaviour
     // Mýzrak butonuna basýldýðýnda
     public void OnSpearButtonClick()
     {
-        if (isDead) return;
+        if (CommandsBlocked) return;
         if (GameManager.instance != null && !isClimbing && !isDashing && weaponSwitchTime <= 0 && qTime <= 0)
         {
             // Saldýrý sýrasýnda silah deðiþtirmeyi engelle
@@ -307,7 +385,7 @@ public class PlayerMovementController : MonoBehaviour
     // Yay butonuna basýldýðýnda
     public void OnBowButtonClick()
     {
-        if (isDead) return;
+        if (CommandsBlocked) return;
         if (GameManager.instance != null && !isClimbing && !isDashing && weaponSwitchTime <= 0 && qTime <= 0)
         {
             // Saldýrý sýrasýnda silah deðiþtirmeyi engelle
@@ -397,9 +475,9 @@ public class PlayerMovementController : MonoBehaviour
                 bowAnim.SetFloat("speed", speedValue);
         }
     }
-    public void MoveLeft() { if (!isDead) moveInput = -1f; }
-    public void MoveRight() { if (!isDead) moveInput = 1f; }
-    public void StopMoving() { moveInput = 0f; }
+    public void MoveLeft() { if (!CommandsBlocked) moveInput = buttonDirection.x = -1f; }
+    public void MoveRight() { if (!CommandsBlocked) moveInput = buttonDirection.x = 1f; }
+    public void StopMoving() { moveInput = buttonDirection.x = 0f; }
     // Karakterin yönünü deðiþtirir
     void CheckMoveDirection()
     {
@@ -418,7 +496,7 @@ public class PlayerMovementController : MonoBehaviour
     // uGUI onClick delivers a pulse. The next movement update consumes it once.
     public void SetJumpButtonState(bool state)
     {
-        if (state && !isDead && backLeashCounter <= 0f && jumpCount < maxJumps)
+        if (state && !CommandsBlocked && backLeashCounter <= 0f && jumpCount < maxJumps)
             jumpButtonPressed = true;
     }
 
@@ -500,7 +578,7 @@ public class PlayerMovementController : MonoBehaviour
     // Dash (Atýlma) fonksiyonu
     public void SetDashButtonState(bool state)
     {
-        if (isDead) return;
+        if (CommandsBlocked) return;
         // Butona týklanýnca çaðrýlacak, cooldown kontrolü yapýlýyor
         if (Time.time >= lastDashTime + dashCooldown)
         {
@@ -646,7 +724,7 @@ public class PlayerMovementController : MonoBehaviour
     {
         if (isDead) return;
         // Butona basýldýðýnda climb iþlemine baþla
-        if (state && isOnLadder && qTime <= 0)
+        if (state && !CommandsBlocked && isOnLadder && qTime <= 0)
         {
             isClimbing = true;
         }
@@ -658,9 +736,9 @@ public class PlayerMovementController : MonoBehaviour
     }
 
     // Dikey hareket için
-    public void MoveUp() { if (!isDead) verticalInput = 1f; }  // Yukarý hareket
-    public void MoveDown() { if (!isDead) verticalInput = -1f; }  // Aþaðý hareket
-    public void StopClimbing() { verticalInput = 0f; }  // Dikey hareketi durdur
+    public void MoveUp() { if (!CommandsBlocked) verticalInput = buttonDirection.y = 1f; }  // Yukarý hareket
+    public void MoveDown() { if (!CommandsBlocked) verticalInput = buttonDirection.y = -1f; }  // Aþaðý hareket
+    public void StopClimbing() { verticalInput = buttonDirection.y = 0f; }  // Dikey hareketi durdur
 
     void Climb()
     {
@@ -791,6 +869,7 @@ public class PlayerMovementController : MonoBehaviour
     internal void BeginDeath(Vector3 hitPosition)
     {
         isDead = true;
+        ClearInput();
         var sword = GetComponentInChildren<SwordController>(true);
         var spear = GetComponentInChildren<SpearController>(true);
         var bow = GetComponentInChildren<BowController>(true);

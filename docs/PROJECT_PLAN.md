@@ -47,3 +47,9 @@ Use the original M1 pair, the jump limit cases and the physical takeoff, landing
 ## Phase 4.9 handoff
 
 Use the Phase 4 acceptance report to separate the automation, platform build and release gates. The next design work is a Web host adapter, game-ready and pause/audio lifecycle, desktop controls sharing existing commands, capability-aware storage and host advertising. Set transfer and frame-time budgets from representative devices. Full platform integration and distribution have separate approval gates.
+
+## Phase 5.1 desktop commands and projectile coverage
+
+The desktop adapter uses the mobile command paths. Retain the 167-case offline suite and run the separate shipped-arrow and input probes when changing controls, player lifecycle, the HUD or projectile references. Keep the Phase 4.9 historical gate intact.
+
+Phase 5.2 requires approval. Its proposed UI scope is the fixed Web canvas, viewport and orientation checks, touch control visibility on hybrid devices and the spear exchange graphic. Hardware QA, native test ads, host pause/audio and the Playgama integration remain separate decisions.

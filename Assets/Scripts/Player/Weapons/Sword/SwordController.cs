@@ -72,9 +72,11 @@ public class SwordController : MonoBehaviour
         if (isAttacking) recovery = StartCoroutine(ResetAttackState());
     }
 
+    internal void ClearPress() => isButtonPressed = false;
+
     public void OnAttackButtonPressed()
     {
-        if (PlayerMovementController.InputBlocked) return;
+        if (PlayerMovementController.AttackBlocked) return;
         // Butona basýldýðýnda saldýrý tetiklensin
         isButtonPressed = true;
     }

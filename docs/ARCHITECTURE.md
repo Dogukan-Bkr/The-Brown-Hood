@@ -109,3 +109,36 @@ The existing downward ray still drives grounded animation and button presentatio
 The player command, weapon and HUD components still communicate through scene-owned static references. The rewarded-provider boundary isolates the SDK, while RewardTransaction owns settlement and GameManager owns the level session. MeleeHits owns a set per weapon swing. Review these boundaries before adding storage or another input source.
 
 Checkpoint activation searches active checkpoints without requesting a sort order. Deactivating each other marker is order-independent. Camera selection still uses the first active player, so substituting an arbitrary matching player would change its contract.
+
+## Phase 5.1 desktop input
+
+The player owns a plain C# `DesktopInputController` with a runtime Input System 1.19.0 action map. It samples held directions and press edges in the player's update. Enabling and disabling the player enables and disables the map. Destroying the player disposes it. There are no static input subscriptions, new Inspector slots or scene services.
+
+| Input | Command and owner |
+| --- | --- |
+| A / D or left / right | Horizontal intent to the existing movement velocity calculation |
+| W / S or up / down | Vertical intent and the existing ladder gate, release ends a keyboard climb |
+| Space | `SetJumpButtonState(true)` then the existing jump counter and landing check |
+| Left Shift | `SetDashButtonState(true)` then the existing dash timer and cooldown |
+| 1 / 2 / 3 | Sword, spear or bow button method, subject to the same unlock, inventory and attack checks |
+| J | Selected sword or spear attack request. In shot mode, fire the equipped ranged weapon |
+| K | Toggle the existing shot mode and its panels |
+| E | Use the existing nearby smith or tent interaction and panel cooldown |
+| Escape | Close an open pause, smith or tent panel through UIController |
+| Primary click / emulated primary touch | Fire in shot mode or interact nearby in normal mode. Melee uses J or the attack button |
+
+```text
+Input System actions -> DesktopInputController -> PlayerMovementController
+Joystick / uGUI buttons ------------------------> PlayerMovementController
+PlayerMovementController -> Jump / Move / Dash / Climb / weapon attack handlers
+Shot mode -> ShotModeController.Fire -> BowShoot or SpearShoot -> existing projectile flow
+Canvas -> InputSystemUIInputModule -> selected control Submit / pointer handlers
+```
+
+Opposing keys cancel. A nonzero mobile vector wins over keyboard direction without summing velocities. When the active stick returns to center, keys can take over. Hidden movement panels suppress direction. Keyboard and touch share the same jump request, dash state, attack windows, inventory and physics. The keys are device bindings without a platform check.
+
+The Canvas uses the package UI actions. Keyboard Submit uses Enter. Space feeds the gameplay jump request. Legacy input remains enabled alongside Input System for the existing aim position and primary-touch mouse emulation. A press is checked against interactive uGUI handlers at its screen position before world use. The shot controller is the sole dispatcher for pointer fire. A simultaneous J and world click in shot mode use one fire request.
+
+Death, disable, focus loss and application suspension clear pending inputs and joystick motion. A held direction must return to neutral across focus or pause recovery and respawn. An open modal blocks new gameplay commands. Escape delegates to the existing close methods. The player still owns knockback, jump support and timers. Focus loss does not implement a host pause or cancel a projectile already in flight.
+
+WebGL can hide the page while the document still reports focus. In a WebGL player, `WebGLInputVisibility` subscribes through `Assets/Plugins/BrownHoodVisibility.jslib` during the player's enabled lifetime. The listener remembers a hidden page even when no frames run in the background. The next gameplay update consumes that flag and clears pending input. This uses the same release gate as focus loss. The plugin has no Android or Editor import target and the managed calls compile only for the WebGL player.

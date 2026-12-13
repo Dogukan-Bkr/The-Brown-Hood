@@ -1,0 +1,90 @@
+using System;
+using System.Collections;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+// Install only in Assets/Editor of the sanitized, full QA copy.
+public sealed class ArrowTestReceiver : MonoBehaviour, IDamageable
+{
+    public int Calls { get; private set; }
+    public int Total { get; private set; }
+
+    public void TakeDamage(int damage)
+    {
+        Calls++;
+        Total += damage;
+    }
+}
+
+public static class ArrowPrefabRegression
+{
+    public static void Run() => IsolatedSceneRun.Start("Level3", nameof(ArrowPrefabRegression));
+
+    public static IEnumerator Checks()
+    {
+        var movement = PlayerMovementController.instance;
+        var inventory = GameManager.instance;
+        movement.SendMessage("OnApplicationFocus", true);
+        yield return null;
+        movement.OnBowButtonClick();
+        var bow = movement.GetComponentInChildren<BowController>();
+        IsolatedSceneRun.Check(bow != null, "Bow selected on Level3 player");
+        var arrowAsset = new SerializedObject(bow).FindProperty("arrowPrefab").objectReferenceValue;
+        IsolatedSceneRun.Check(AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(arrowAsset))
+            == "76ddff54348b8a643940f71bacece91e", "Bow references ThrowableArrow");
+
+        var target = new GameObject("Arrow flight receiver") { tag = "Object" };
+        var receiver = target.AddComponent<ArrowTestReceiver>();
+        var trigger = target.AddComponent<BoxCollider2D>();
+        trigger.isTrigger = true;
+        trigger.size = Vector2.one;
+        var launch = new Vector2(500, 500);
+        target.transform.position = launch + Vector2.up * 10;
+
+        int initial = inventory.arrowCount;
+        for (int shot = 1; shot <= 3; shot++)
+        {
+            bow.BowShoot();
+            IsolatedSceneRun.Check(bow.isShooting, $"Shot {shot} started");
+            while (bow.isShooting) yield return null;
+            var arrow = Object.FindObjectsByType<SpearProjectile>(FindObjectsInactive.Exclude)
+                .Single(item => item.CompareTag("Arrow"));
+            var body = arrow.GetComponent<Rigidbody2D>();
+            var collider = arrow.GetComponent<Collider2D>();
+            IsolatedSceneRun.Check(arrow.name == arrowAsset.name + "(Clone)" &&
+                arrow.TryGetComponent<ObjectController>(out var pickup) &&
+                pickup.objectType == ObjectController.CollectableType.Arrow, $"Shot {shot} runtime prefab");
+            IsolatedSceneRun.Check(inventory.arrowCount == initial - shot, $"Shot {shot} consumed one arrow");
+
+            // Relocate the launched body away from terrain. Keep its impulse, gravity and collider.
+            body.position = launch;
+            var velocity = body.linearVelocity;
+            IsolatedSceneRun.Check(velocity.sqrMagnitude > 0, $"Shot {shot} has an impulse");
+            target.SetActive(shot < 3);
+            target.transform.position = launch + velocity.normalized * 1.5f;
+            Physics2D.SyncTransforms();
+            if (shot < 3)
+            {
+                float deadline = Time.time + 0.45f;
+                while (receiver.Calls < shot && Time.time < deadline) yield return null;
+                IsolatedSceneRun.Check(receiver.Calls == shot && receiver.Total == 8 * shot,
+                    $"Physics2D hit {shot} applied 8 damage");
+                IsolatedSceneRun.Check(!collider.enabled && body.bodyType == RigidbodyType2D.Kinematic,
+                    $"Shot {shot} stopped on impact");
+                arrow.SendMessage("OnTriggerEnter2D", trigger);
+                IsolatedSceneRun.Check(receiver.Calls == shot, $"Manual duplicate {shot} ignored");
+            }
+            float expiry = Time.time + (shot < 3 ? 0.8f : 2.4f);
+            while (arrow != null && Time.time < expiry) yield return null;
+            IsolatedSceneRun.Check(arrow == null, shot < 3 ? $"Hit {shot} removed" : "Miss expired");
+            float nextShot = Time.time + 0.55f;
+            while (Time.time < nextShot) yield return null;
+        }
+        IsolatedSceneRun.Check(receiver.Total == 16 && inventory.arrowCount == initial - 3,
+            "Two independent hits and one miss settled once each");
+    }
+}

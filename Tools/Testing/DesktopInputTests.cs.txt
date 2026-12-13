@@ -1,0 +1,232 @@
+using System;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+
+public sealed class DesktopInputTests : RiskFixture
+{
+    private Keyboard keys;
+    private Component player;
+    private Rigidbody2D body;
+    private Behaviour movement;
+    private InputSettings previous, settings;
+
+    [SetUp]
+    public void CreatePlayer()
+    {
+        previous = InputSystem.settings;
+        settings = UnityEngine.Object.Instantiate(previous);
+        settings.updateMode = InputSettings.UpdateMode.ProcessEventsManually;
+        settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+        settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+        InputSystem.settings = settings;
+        keys = InputSystem.AddDevice<Keyboard>();
+        var owner = NewObject("Input player");
+        body = owner.AddComponent<Rigidbody2D>();
+        player = Game("PlayerMovementController", owner);
+        movement = (Behaviour)player;
+        foreach (var field in new[] { "normalPlayer", "swordPlayer", "spearPlayer", "bowPlayer", "moveJoystickPanel" })
+            Put(player, field, NewObject(field));
+        var buttons = NewObject("buttons");
+        buttons.SetActive(true);
+        Put(player, "moveButtonPanel", buttons);
+        Put(player, "groundCheck", owner.transform);
+        Put(player, "firstJumpForce", 13f);
+        Put(player, "doubleJumpForce", 10f);
+        Put(player, "lowJumpMultiplier", 1f);
+        Put(player, "lastDashTime", -10f);
+        var audio = Game("AudioManager");
+        var sources = new AudioSource[8];
+        Array.Fill(sources, owner.AddComponent<AudioSource>());
+        Put(audio, "audioSources", sources);
+        SetSingleton("AudioManager", audio);
+        owner.SetActive(true);
+        Call(player, "OnApplicationFocus", true);
+    }
+
+    [TearDown]
+    public void RemoveDevices()
+    {
+        if (movement != null) movement.enabled = false;
+        if (keys != null) InputSystem.RemoveDevice(keys);
+        if (previous != null) InputSystem.settings = previous;
+        if (settings != null) UnityEngine.Object.DestroyImmediate(settings);
+    }
+
+    private void Frame(params Key[] down)
+    {
+        InputSystem.QueueStateEvent(keys, new KeyboardState(down));
+        InputSystem.Update();
+        if (movement.enabled) Call(player, "Update");
+    }
+
+    [TestCase(Key.A, -1), TestCase(Key.D, 1)]
+    [TestCase(Key.LeftArrow, -1), TestCase(Key.RightArrow, 1)]
+    public void DirectionAndRelease(Key key, int sign)
+    {
+        Frame(key);
+        Assert.That(body.linearVelocity.x, Is.EqualTo(sign * 8f));
+        Frame();
+        Assert.That(body.linearVelocity.x, Is.Zero);
+    }
+
+    [Test]
+    public void OppositesCancelAndRemainingKeyResumes()
+    {
+        Frame(Key.A, Key.RightArrow);
+        Assert.That(body.linearVelocity.x, Is.Zero);
+        Frame(Key.RightArrow);
+        Assert.That(body.linearVelocity.x, Is.EqualTo(8f));
+    }
+
+    [Test]
+    public void TwoImpulsesThenThirdRejected()
+    {
+        Frame(Key.Space);
+        Assert.That(body.linearVelocity.y, Is.EqualTo(13f));
+        Frame();
+        Frame(Key.Space);
+        Assert.That(body.linearVelocity.y, Is.EqualTo(10f));
+        Frame();
+        body.linearVelocity = Vector2.up * 4;
+        Frame(Key.Space);
+        Assert.That(body.linearVelocity.y, Is.EqualTo(4f));
+        Assert.That(Read<int>(player, "jumpCount"), Is.EqualTo(2));
+    }
+
+    [Test]
+    public void HeldJumpAndSameFrameTouchUseOneRequest()
+    {
+        Call(player, "SetJumpButtonState", true);
+        Frame(Key.Space);
+        Frame(Key.Space);
+        Assert.That(Read<int>(player, "jumpCount"), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void ShiftUsesExistingCooldown()
+    {
+        Frame(Key.LeftShift);
+        Assert.That(Mathf.Abs(body.linearVelocity.x), Is.EqualTo(15f));
+        Put(player, "isDashing", false);
+        Frame();
+        Frame(Key.LeftShift);
+        Assert.That(Read<bool>(player, "isDashing"), Is.False);
+        Assert.That(Read<bool>(player, "dashButtonPressed"), Is.False);
+    }
+
+    [TestCase(Key.W, 1), TestCase(Key.DownArrow, -1)]
+    public void ClimbOnlyOnLadder(Key key, int sign)
+    {
+        Frame(key);
+        Assert.That(Read<bool>(player, "isClimbing"), Is.False);
+        Put(player, "isOnLadder", true);
+        Frame(key);
+        Assert.That(Read<bool>(player, "isClimbing"), Is.True);
+        Assert.That(Read<float>(player, "verticalInput"), Is.EqualTo(sign));
+        Frame();
+        Assert.That(Read<bool>(player, "isClimbing"), Is.False);
+    }
+
+    [Test]
+    public void JoystickTakesPriorityAndReleasesToKeyboard()
+    {
+        var stick = Game("JoystickController");
+        Put(stick, "inputVector", Vector2.left * 0.5f);
+        Put(player, "joystick", stick);
+        Read<GameObject>(player, "moveJoystickPanel").SetActive(true);
+        Frame(Key.D);
+        Assert.That(body.linearVelocity.x, Is.EqualTo(-4f));
+        Call(stick, "OnPointerUp", new object[] { null });
+        Frame(Key.D);
+        Assert.That(body.linearVelocity.x, Is.EqualTo(8f));
+    }
+
+    [Test]
+    public void FocusLossRequiresFreshDirection()
+    {
+        Frame(Key.D);
+        Call(player, "OnApplicationFocus", false);
+        Assert.That(body.linearVelocity.x, Is.Zero);
+        Call(player, "OnApplicationFocus", true);
+        Frame(Key.D);
+        Assert.That(body.linearVelocity.x, Is.Zero);
+        Frame();
+        Frame(Key.A);
+        Assert.That(body.linearVelocity.x, Is.EqualTo(-8f));
+    }
+
+    [Test]
+    public void DisableStopsTheMapAndDoesNotKeepThePress()
+    {
+        Frame(Key.D);
+        movement.enabled = false;
+        var desktop = Read<object>(player, "desktop");
+        var map = (InputActionMap)desktop.GetType().GetField("map", Members).GetValue(desktop);
+        Assert.That(map.enabled, Is.False);
+        Assert.That(body.linearVelocity.x, Is.Zero);
+        Frame(Key.Space);
+        Frame();
+        movement.enabled = true;
+        Frame();
+        Assert.That(Read<int>(player, "jumpCount"), Is.Zero);
+        Assert.That(map.enabled, Is.True);
+    }
+
+    [Test]
+    public void RespawnDropsHeldMotion()
+    {
+        Frame(Key.A);
+        Call(player, "BeginDeath", Vector3.zero);
+        Call(player, "EndDeath");
+        Frame(Key.A);
+        Assert.That(body.linearVelocity.x, Is.Zero);
+        Frame();
+        Frame(Key.D);
+        Assert.That(body.linearVelocity.x, Is.EqualTo(8f));
+    }
+
+    [TestCase("OnApplicationFocus", false)]
+    [TestCase("OnApplicationPause", true)]
+    public void KeyPressedWhileSuspendedRequiresRelease(string method, bool suspended)
+    {
+        Call(player, method, suspended);
+        Frame(Key.D);
+        Call(player, method, !suspended);
+        Frame(Key.D);
+        Assert.That(body.linearVelocity.x, Is.Zero);
+        Frame();
+        Frame(Key.D);
+        Assert.That(body.linearVelocity.x, Is.EqualTo(8f));
+    }
+
+    [Test]
+    public void InteractRequiresProximityAndUsesExistingPanelCooldown()
+    {
+        var panel = NewObject("Blacksmith");
+        Put(player, "blacksmithPanel", panel);
+        Put(ui, "blacksmithPanel", panel);
+        Frame(Key.E);
+        Assert.That(panel.activeSelf, Is.False);
+        Frame();
+        Put(player, "isNearBlackSmith", true);
+        Frame(Key.E);
+        Assert.That(panel.activeSelf, Is.True);
+        Assert.That(Read<bool>(player, "canOpenPanel"), Is.False);
+        Frame(Key.Escape);
+        Assert.That(panel.activeSelf, Is.False);
+    }
+
+    [Test]
+    public void ModalBlocksDashAndJump()
+    {
+        var panel = NewObject("Shop");
+        panel.SetActive(true);
+        Put(player, "blacksmithPanel", panel);
+        Frame(Key.Space, Key.LeftShift, Key.D);
+        Assert.That(Read<int>(player, "jumpCount"), Is.Zero);
+        Assert.That(Read<bool>(player, "isDashing"), Is.False);
+        Assert.That(body.linearVelocity, Is.EqualTo(Vector2.zero));
+    }
+}

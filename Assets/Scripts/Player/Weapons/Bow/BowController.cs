@@ -34,12 +34,7 @@ public class BowController : MonoBehaviour
         }
         else
         {
-            bowAnim.SetInteger("arrowCount", GameManager.instance.arrowCount); // Ok sayýsýný animatöre gönder
-                                                                               // Ok fýrlatma iþlemini sadece týklama ile tetikle
-            if (Input.GetMouseButtonDown(0)) // Sol týk ile ok fýrlat
-            {
-                BowShoot();
-            }
+            bowAnim.SetInteger("arrowCount", GameManager.instance.arrowCount);
         }
     }
 

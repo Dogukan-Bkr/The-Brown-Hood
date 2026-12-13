@@ -66,3 +66,13 @@ Use the accepted Phase 3.5 evidence and record a fresh result for each candidate
 - [ ] Traverse the shipped level transitions. Exercise touch, quick and held jumps, slopes and seams, ladders, dash, all weapon appearances and aim recovery. Check checkpoint visuals, lethal effects and persistent projectiles.
 - [ ] Verify physical mobile browser focus, rotation, audio resumption and input after backgrounding. Record startup bytes/time plus frame-time percentiles on the target hardware.
 - [ ] With explicit test-placement authorization, exercise all four rewarded placements, close/earn ordering, failure, delayed or missing terminal callbacks, native disposal, mediation and background/resume. Keep commercial traffic disabled.
+
+## Phase 5.1 input and prefab checks
+
+- [x] Compare NUnit case names and parameters against the Phase 4.9 XML. Require all 149 prior cases and the 18 new Play Mode cases to pass.
+- [x] Verify opposing keys, key release, stick priority, held Space, two jump impulses, rejection of a third press, ladder eligibility, dash cooldown, pause, disable and respawn in the offline project.
+- [x] Select the real jump button, press Space and count its clicks separately from the jump count. Exercise J, K, UI pointer rejection, a world shot, a purchase and Escape in the isolated scenes.
+- [x] Exercise the Level3 bow with the shipped arrow. Check one charge per release, two separate Physics2D hits for 8 each, manual duplicate suppression, impact cleanup and a miss.
+- [ ] On a physical Android test device, combine joystick drag, finger release, jump, dash, ladder, melee, ranged shots and UI taps. Repeat with a paired keyboard or hybrid touchscreen.
+- [ ] Check hardware layouts, key repeat, Enter vs Space with a selected control, pointer aim and natural level transitions. Hold a direction during tab switches, backgrounding, a lethal hit and respawn. Verify fresh input and sound on return.
+- [ ] Retest clipping, small viewports, mobile button visibility and the spear exchange graphic under the separately approved Phase 5.2 scope.

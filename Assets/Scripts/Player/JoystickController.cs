@@ -32,9 +32,11 @@ public class JoystickController : MonoBehaviour, IDragHandler, IPointerUpHandler
         OnDrag(eventData);
     }
 
-    public void OnPointerUp(PointerEventData eventData)
+    public void OnPointerUp(PointerEventData eventData) => Release();
+
+    internal void Release()
     {
         inputVector = Vector2.zero;
-        joystickPoint.anchoredPosition = Vector2.zero;
+        if (joystickPoint != null) joystickPoint.anchoredPosition = Vector2.zero;
     }
 }

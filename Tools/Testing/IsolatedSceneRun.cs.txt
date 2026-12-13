@@ -1,0 +1,88 @@
+using System;
+using System.Collections;
+using System.IO;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+// Batch-only bridge for scene checks requiring the original prefabs and their dependencies.
+[InitializeOnLoad]
+public static class IsolatedSceneRun
+{
+    private const string Key = "BrownHood.SceneRun";
+    private static IEnumerator steps;
+    private static int lastFrame;
+    private static double start;
+
+    private static string LogPath => Path.Combine(Environment.GetEnvironmentVariable("TBH_QA_EVIDENCE"),
+        Environment.GetEnvironmentVariable("TBH_QA_RUN") + ".txt");
+
+    static IsolatedSceneRun() => EditorApplication.playModeStateChanged += OnState;
+
+    public static void Start(string scene, string suite)
+    {
+        if (!Application.isBatchMode || PlayerSettings.companyName != "BrownHoodFixtureLab" ||
+            PlayerSettings.productName != "Phase49PlatformQA" ||
+            !File.Exists(Path.Combine(Application.dataPath, "../phase36-isolated")) ||
+            File.Exists(Path.Combine(Application.dataPath, "Resources/config.json")) || File.Exists(LogPath))
+            throw new InvalidOperationException("Expected an isolated QA copy and a fresh output path.");
+
+        EditorSceneManager.OpenScene("Assets/Scenes/" + scene + ".unity");
+        SessionState.SetString(Key, suite);
+        EditorApplication.EnterPlaymode();
+    }
+
+    private static void OnState(PlayModeStateChange state)
+    {
+        var suite = SessionState.GetString(Key, "");
+        if (suite.Length == 0) return;
+        if (state == PlayModeStateChange.EnteredPlayMode)
+        {
+            start = EditorApplication.timeSinceStartup;
+            lastFrame = -1;
+            EditorApplication.update += Tick;
+        }
+        if (state == PlayModeStateChange.EnteredEditMode)
+        {
+            SessionState.EraseString(Key);
+            EditorApplication.Exit(SessionState.GetInt(Key + ".exit", 2));
+        }
+    }
+
+    private static void Tick()
+    {
+        try
+        {
+            if (EditorApplication.timeSinceStartup - start > 180) throw new TimeoutException();
+            if (Time.frameCount == lastFrame || Time.time < 1f) return;
+            lastFrame = Time.frameCount;
+            if (steps == null)
+            {
+                var suite = typeof(IsolatedSceneRun).Assembly.GetType(SessionState.GetString(Key, ""), true);
+                steps = (IEnumerator)suite.GetMethod("Checks").Invoke(null, null);
+            }
+            if (steps.MoveNext()) return;
+            Finish(0);
+        }
+        catch (Exception error)
+        {
+            File.AppendAllText(LogPath, "FAILED " + error + Environment.NewLine);
+            Finish(2);
+        }
+    }
+
+    public static void Check(bool passed, string name)
+    {
+        if (!passed) throw new InvalidOperationException(name);
+        File.AppendAllText(LogPath, "PASS " + name + Environment.NewLine);
+    }
+
+    private static void Finish(int code)
+    {
+        EditorApplication.update -= Tick;
+        (steps as IDisposable)?.Dispose();
+        steps = null;
+        SessionState.SetInt(Key + ".exit", code);
+        EditorApplication.ExitPlaymode();
+    }
+}

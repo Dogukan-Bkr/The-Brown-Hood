@@ -3,7 +3,8 @@
 param(
     [Parameter(Mandatory)][string]$Target,
     [Parameter(Mandatory)][ValidateSet('Preflight', 'EditMode', 'PlayMode')][string]$Mode,
-    [string]$UnityEditorPath = "$env:ProgramFiles/Unity/Hub/Editor/6000.4.0f1/Editor/Unity.exe"
+    [string]$UnityEditorPath = "$env:ProgramFiles/Unity/Hub/Editor/6000.4.0f1/Editor/Unity.exe",
+    [ValidatePattern('^[A-Za-z0-9_.]+$')][string]$TestFilter
 )
 
 $ErrorActionPreference = 'Stop'
@@ -43,6 +44,7 @@ if ($Mode -eq 'Preflight') {
         '-testResults', ('"{0}"' -f $xml))
 }
 
+if ($TestFilter -and $Mode -ne 'Preflight') { $arguments += @('-testFilter', $TestFilter) }
 Write-Host "Unity $Mode output: $run"
 $process = Start-Process -FilePath $editor.FullName -ArgumentList $arguments -PassThru -WindowStyle Hidden -Environment @{ TBH_TEST_ROOT = $root }
 $process.WaitForExit()

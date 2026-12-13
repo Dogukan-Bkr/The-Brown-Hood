@@ -40,14 +40,6 @@ public class SpearController : MonoBehaviour
             PlayerMovementController.instance.DefaultWeapon(); // Kýlýcý aktif hale getir
             PlayerMovementController.instance.ResumeMovement(); // Karakterin hareketini yeniden baþlat
         }
-        else
-        {
-            // Týklama ile mýzrak fýrlatma iþlemini tetikle
-            if (Input.GetMouseButtonDown(0)) // Sol týk ile mýzrak fýrlat
-            {
-                SpearShoot();
-            }
-        }
     }
 
     public void SpearShoot()
@@ -63,9 +55,11 @@ public class SpearController : MonoBehaviour
         }
     }
 
+    internal void ClearPress() => isButtonPressed = false;
+
     public void OnAttackButtonPressed()
     {
-        if (PlayerMovementController.InputBlocked) return;
+        if (PlayerMovementController.AttackBlocked) return;
         // Butona basýldýðýnda saldýrý tetiklensin
         isButtonPressed = true;
     }

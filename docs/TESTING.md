@@ -127,3 +127,34 @@ The Edit Mode characterization now accepts a request with one of two jumps spent
 Two clean offline projects with separate Libraries, application identifiers and persistent-data paths each passed 28 Edit Mode and 121 Play Mode cases. The original 149 names and parameter sets matched the Phase 4.8 NUnit XML. The checkout's sandbox runner was used with identity literals specialized in the disposable fixtures and preflight only. Gameplay sources and behavioral tests were compared by SHA-256.
 
 Two further Play Mode runs in one Editor process passed 121 cases each with domain reload disabled. A static domain marker and the process ID matched across both completions. These runs cover this suite and ordering; randomized order, Android mediation and physical input remain separate checks.
+
+## Phase 5.1 desktop and production prefab regression
+
+Use a fresh project from the commands above. The generator copies the input adapter, uses the checkout's Input System 1.19.0, sets both input backends in the copy and adds the Input System assembly reference to the disposable Play Mode assembly. The checkout's packages and test assemblies stay unchanged.
+
+```powershell
+$sandbox = & ./Tools/Testing/New-Sandbox.ps1
+& ./Tools/Testing/Run-Sandbox.ps1 -Target $sandbox -Mode Preflight
+& ./Tools/Testing/Run-Sandbox.ps1 -Target $sandbox -Mode PlayMode -TestFilter DesktopInputTests
+& ./Tools/Testing/Run-Sandbox.ps1 -Target $sandbox -Mode EditMode
+& ./Tools/Testing/Run-Sandbox.ps1 -Target $sandbox -Mode PlayMode
+```
+
+The targeted run passed 18 cases. The full run passed 28 Edit Mode and 139 Play Mode cases with no failures or skips. Compare the `fullname` of each NUnit case in each mode with the earlier XML. All 149 Phase 4.9 names and parameters were present and passed. Count the 18 new cases only once. Synthetic keyboard state goes through Input System and the real actions. The fixture drives the movement update directly, clones input settings, removes the test keyboard and restores the settings.
+
+### Full scene checks outside NUnit
+
+The small sandbox omits production scenes and prefabs. For these checks use the sanitized full WebGL QA copy with its own Library, product `Phase49PlatformQA`, company `BrownHoodFixtureLab`, separate application identity and existing `phase36-isolated` marker. Exclude production preferences, save files, ad configuration, credentials and signing material. Use the null provider. Verify the gameplay, scene and prefab hashes against the intended checkout. Never run the scene probes in the development Editor.
+
+1. In the isolated copy only, place `IsolatedSceneRun.cs.txt`, `ArrowPrefabRegression.cs.txt` and `DesktopSceneRegression.cs.txt` from `Tools/Testing` under `Assets/Editor` and strip the final `.txt`.
+2. Set `TBH_QA_EVIDENCE` to an existing external directory and `TBH_QA_RUN` to a fresh output name for each process. Use Unity 6000.4.0f1 with `-batchmode -projectPath "<copy>" -buildTarget WebGL -executeMethod ArrowPrefabRegression.Run -logFile "<external log>"`. The runner exits after leaving Play Mode. Omit `-quit`.
+3. Repeat with `DesktopSceneRegression.Run` and fresh output paths. Check the process exit status, the last completed assertion and the Editor log. The probes stop on the first failed assertion. Keep their counts separate from the NUnit totals.
+4. The arrow probe invokes the Level3 bow, verifies the serialized asset and moves each spawned body to clear air with its original impulse, collider and gravity. Two Physics2D trigger hits deal 8 each. A manual duplicate after each collision leaves the count unchanged. The third shot misses and expires. This tests collision delivery and lifetime independently of level geometry.
+5. The input probe queues virtual keyboard and mouse events during real scene updates, simulates focus explicitly in the background Editor and invokes mobile button listeners. It positions the player at the smith and checkpoint sensors. Direct loads skip traversal. Verify physical devices, visual aim and browser focus separately.
+### Visibility and focus
+
+Use an isolated WebGL player built with both visibility files and their meta files. The lightweight Editor project intentionally omits the browser interop class and plugin. In a wide viewport, hold D on clear ground, switch tabs without sending key-up, then return. Record both document visibility and focus. Compare the terrain after two visible frames and again after a longer hold. No new movement should occur until the direction has been released. Release D, press A and check for fresh movement. A simulated Unity focus callback alone misses visibility-only transitions.
+
+The expanded scene probe passed 31 checks including the real smith trigger, E and mobile spear, bow, jump and dash listeners. A previous run stopped at the focus-loss velocity check after relocating to the smith. The rerun kept the equality checks and logged input, velocity and knockback, all zero. The final repeat passed all 31 checks again. The initial cause is unresolved.
+
+The final isolated WebGL build succeeded with six scenes, 37,935,336 bytes, one BuildReport warning and no build errors. Two fresh Edge profiles at 1650 by 938 reproduced the hidden-but-focused tab state. With the visibility listener enabled, the world stopped scrolling after return while D remained down. Releasing D and pressing A produced new movement. The second run used clear ground near the Level2 tent and also showed Space takeoff and landing. These checks used synthetic browser events. Direct scene setup and a UIController initialization warning limit the scope of the result.

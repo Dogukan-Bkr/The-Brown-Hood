@@ -86,24 +86,16 @@ public class ShotModeController : MonoBehaviour
         }
     }
 
-    private void Update()
+    internal void Fire()
     {
-        if (!isShotMode) return; // Shot Mode aktif deðilse hiçbir þey yapma
-
-        if (Input.GetMouseButtonDown(0)) // Sol týk (button 0)
-        {
-            if (spearPlayer != null && spearPlayer.activeSelf && SpearController.instance != null)
-            {
-                SpearController.instance.SpearShoot();
-            }
-            else if (bowPlayer != null && bowPlayer.activeSelf && BowController.instance != null)
-            {
-                BowController.instance.BowShoot();
-            }
-        }
+        if (!isShotMode || PlayerMovementController.AttackBlocked) return;
+        if (spearPlayer != null && spearPlayer.activeSelf && SpearController.instance != null)
+            SpearController.instance.SpearShoot();
+        else if (bowPlayer != null && bowPlayer.activeSelf && BowController.instance != null &&
+                 GameManager.instance.arrowCount > 0)
+            BowController.instance.BowShoot();
     }
 
-    // Bu fonksiyonu kullanarak panelin aktif olduðunu belirleyebilirsiniz
     public void SetActivePanel(GameObject panel)
     {
         lastActivePanel = panel;

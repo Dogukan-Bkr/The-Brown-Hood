@@ -15,7 +15,7 @@ if ($version -ne 'm_EditorVersion: 6000.4.0f1') { throw 'Expected Unity 6000.4.0
 $manifest = (Get-Content -LiteralPath "$source/Packages/manifest.json" -Raw | ConvertFrom-Json -AsHashtable).dependencies
 $packages = [ordered]@{}
 foreach ($id in @(
-    'com.unity.test-framework', 'com.unity.ugui', 'com.unity.modules.animation',
+    'com.unity.inputsystem', 'com.unity.test-framework', 'com.unity.ugui', 'com.unity.modules.animation',
     'com.unity.modules.audio', 'com.unity.modules.physics', 'com.unity.modules.physics2d',
     'com.unity.modules.particlesystem', 'com.unity.modules.imgui', 'com.unity.modules.ui',
     'com.unity.modules.uielements'
@@ -28,7 +28,7 @@ $gameScripts = @(
     'Advertising/IRewardedAdProvider', 'Advertising/RewardedAdProviders', 'Advertising/AdMobRewardedAdProvider',
     'Advertising/RewardTransaction',
     'AudioManager/AudioManager', 'Config/ConfigData', 'GameManager/GameManager', 'UI/UIController',
-    'Player/PlayerHealthController', 'Player/PlayerMovementController', 'Player/JoystickController',
+    'Player/PlayerHealthController', 'Player/PlayerMovementController', 'Player/JoystickController', 'Player/DesktopInputController',
     'Player/Weapons/IDamageable', 'Player/Weapons/ShotModeController', 'Player/Weapons/Sword/SwordController',
     'Player/Weapons/Spear/SpearController', 'Player/Weapons/Bow/BowController',
     'Player/Weapons/Spear/ThrowSpearController', 'Player/Weapons/Bow/ArrowController',
@@ -66,6 +66,7 @@ $files = @(
     'Tools/Testing/RiskFixture.cs.txt'
     'Tools/Testing/GameplayRiskTests.cs.txt'
     'Tools/Testing/RewardRiskTests.cs.txt'
+    'Tools/Testing/DesktopInputTests.cs.txt'
 )
 
 # Review only the explicit inputs. Scan text for common credential and service-access patterns.
@@ -89,7 +90,7 @@ foreach ($file in $files) {
     $destination = switch ($file) {
         'Tools/Testing/AdBoundary.cs.txt' { 'Assets/AdBoundary.cs' }
         'Tools/Testing/SandboxIdentity.cs.txt' { 'Assets/Editor/SandboxIdentity.cs' }
-        { $_ -in 'Tools/Testing/RiskFixture.cs.txt','Tools/Testing/GameplayRiskTests.cs.txt','Tools/Testing/RewardRiskTests.cs.txt' } {
+        { $_ -in 'Tools/Testing/RiskFixture.cs.txt','Tools/Testing/GameplayRiskTests.cs.txt','Tools/Testing/RewardRiskTests.cs.txt','Tools/Testing/DesktopInputTests.cs.txt' } {
             'Assets/Tests/PlayMode/' + [IO.Path]::GetFileNameWithoutExtension($_)
         }
         default { $file }
@@ -98,6 +99,12 @@ foreach ($file in $files) {
     $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($out))
     [IO.File]::Copy((Join-Path $source $file), $out)
 }
+
+# Only the disposable Play Mode assembly contains device simulation tests.
+$playAssembly = "$target/Assets/Tests/PlayMode/BrownHood.PlayModeTests.asmdef"
+$definition = Get-Content -LiteralPath $playAssembly -Raw | ConvertFrom-Json
+$definition.references += 'Unity.InputSystem'
+$definition | ConvertTo-Json | Set-Content -LiteralPath $playAssembly -Encoding utf8
 
 $null = [IO.Directory]::CreateDirectory("$target/Packages")
 @{ dependencies = $packages } | ConvertTo-Json | Set-Content -Encoding utf8 -LiteralPath "$target/Packages/manifest.json"
@@ -115,6 +122,7 @@ PlayerSettings:
     Standalone: org.brownhoodfixture.phase342
     Android: org.brownhoodfixture.phase342
   AndroidMinSdkVersion: 25
+  activeInputHandler: 2
 '@ | Set-Content -Encoding utf8 -LiteralPath "$target/ProjectSettings/ProjectSettings.asset"
 # Compile the Android adapter against the offline SDK double, keeping default Editor selection intact.
 Set-Content -LiteralPath "$target/Assets/csc.rsp" -Value '-define:BROWN_HOOD_OFFLINE_ADS' -Encoding utf8

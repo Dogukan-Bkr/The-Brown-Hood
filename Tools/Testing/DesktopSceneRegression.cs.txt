@@ -1,0 +1,218 @@
+using System.Collections;
+using System.Linq;
+using System.Reflection;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+using static IsolatedSceneRun;
+
+public static class DesktopSceneRegression
+{
+    public static void Run() => Start("Level1", nameof(DesktopSceneRegression));
+
+    private static T Field<T>(object owner, string name) =>
+        (T)owner.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(owner);
+
+    private static void Press(Keyboard keyboard, params Key[] keys) =>
+        InputSystem.QueueStateEvent(keyboard, new KeyboardState(keys));
+
+    public static IEnumerator Checks()
+    {
+        var originalSettings = InputSystem.settings;
+        var settings = Object.Instantiate(originalSettings);
+        settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+        settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+        InputSystem.settings = settings;
+        var keyboard = InputSystem.AddDevice<Keyboard>();
+        InputSystem.EnableDevice(keyboard);
+        var mouse = InputSystem.AddDevice<Mouse>();
+        InputSystem.EnableDevice(mouse);
+        try
+        {
+            var player = PlayerMovementController.instance;
+            player.SendMessage("OnApplicationFocus", true);
+            yield return null;
+            var body = player.GetComponent<Rigidbody2D>();
+            Check(player.firstJumpForce == 13 && player.doubleJumpForce == 10 && player.maxJumps == 2,
+                "Level1 serialized jump contract");
+            Press(keyboard, Key.D);
+            yield return null;
+            yield return null;
+            Check(body.linearVelocity.x > 0, $"D moves right ({body.linearVelocity.x})");
+            Press(keyboard, Key.A, Key.D);
+            yield return null;
+            Check(body.linearVelocity.x == 0, "Opposite keys cancel");
+            Press(keyboard, Key.LeftArrow);
+            yield return null;
+            Check(body.linearVelocity.x < 0, "LeftArrow moves left");
+            Press(keyboard);
+            yield return null;
+            Check(body.linearVelocity.x == 0, "Release stops movement");
+            var events = EventSystem.current;
+            int clicks = 0;
+            player.jumpButton.onClick.AddListener(() => clicks++);
+            events.SetSelectedGameObject(player.jumpButton.gameObject);
+            Press(keyboard, Key.Space);
+            yield return null;
+            yield return null;
+            Check(Field<int>(player, "jumpCount") == 1 && body.linearVelocity.y > 0, "Space first jump");
+            Check(clicks == 0, "Space bypasses selected uGUI Submit");
+            Press(keyboard);
+            yield return null;
+            Press(keyboard, Key.Space);
+            yield return null;
+            Check(Field<int>(player, "jumpCount") == 2, "Second press jumps");
+            Press(keyboard);
+            yield return null;
+            Press(keyboard, Key.Space);
+            yield return null;
+            Check(Field<int>(player, "jumpCount") == 2 && clicks == 0, "Third jump blocked");
+            Press(keyboard);
+            yield return null;
+            Press(keyboard, Key.LeftShift);
+            yield return null;
+            Check(Field<bool>(player, "isDashing"), "Shift starts dash");
+            Press(keyboard);
+            yield return null;
+            SceneManager.LoadScene("Level2");
+            while (SceneManager.GetActiveScene().name != "Level2") yield return null;
+            yield return null;
+            player = PlayerMovementController.instance;
+            player.SendMessage("OnApplicationFocus", true);
+            yield return null;
+            var ui = UIController.instance;
+            Press(keyboard, Key.Digit2);
+            yield return null;
+            Check(player.spearPlayer.activeSelf, "Level2 selects spear");
+            Press(keyboard, Key.J);
+            yield return null;
+            Check(SpearController.instance.isAttacking, "J starts melee");
+            Press(keyboard);
+            float until = Time.time + 0.6f;
+            while (Time.time < until) yield return null;
+            var smith = GameObject.FindGameObjectWithTag("BlackSmith").GetComponent<Collider2D>();
+            player.GetComponent<Rigidbody2D>().position = smith.bounds.center;
+            Physics2D.SyncTransforms();
+            until = Time.time + .15f;
+            while (Time.time < until) yield return null;
+            Check(Field<bool>(player, "isNearBlackSmith"), "Level2 smith trigger");
+            Press(keyboard, Key.E);
+            yield return null;
+            Check(ui.blacksmithPanel.activeSelf, "E opens the nearby shop");
+            Press(keyboard);
+            yield return null;
+            int coins = GameManager.instance.coinCount;
+            ui.buyArrowButton.onClick.Invoke();
+            Check(GameManager.instance.coinCount == coins - 16, "Shop purchase");
+            Press(keyboard, Key.J, Key.D, Key.Space);
+            yield return null;
+            Check(!SpearController.instance.isAttacking && Field<float>(player, "moveInput") == 0 &&
+                Field<int>(player, "jumpCount") == 0, "Shop blocks gameplay");
+            Press(keyboard, Key.Escape);
+            yield return null;
+            Check(!ui.blacksmithPanel.activeSelf, "Escape closes shop");
+            Press(keyboard);
+            yield return null;
+            Press(keyboard, Key.D);
+            yield return null;
+            player.SendMessage("OnApplicationFocus", false);
+            yield return null;
+            Check(Field<float>(player, "moveInput") == 0 && player.GetComponent<Rigidbody2D>().linearVelocity.x == 0,
+                $"Focus loss clears motion input={Field<float>(player, "moveInput"):R}, velocity={player.GetComponent<Rigidbody2D>().linearVelocity.x:R}, knockback={player.backLeashCounter:R}");
+            player.SendMessage("OnApplicationFocus", true);
+            yield return null;
+            Check(Field<float>(player, "moveInput") == 0, "Held direction remains disarmed");
+            Press(keyboard);
+            yield return null;
+            Press(keyboard, Key.RightArrow);
+            yield return null;
+            Check(Field<float>(player, "moveInput") == 1, "Fresh press after focus");
+            Press(keyboard);
+            yield return null;
+            SceneManager.LoadScene("Level3");
+            while (SceneManager.GetActiveScene().name != "Level3") yield return null;
+            yield return null;
+            player = PlayerMovementController.instance;
+            player.SendMessage("OnApplicationFocus", true);
+            yield return null;
+            Press(keyboard, Key.Digit3);
+            yield return null;
+            Check(player.bowPlayer.activeSelf, "Level3 selects bow");
+            Press(keyboard, Key.K);
+            yield return null;
+            Check(ShotModeController.instance.isShotMode, "K enters shot mode");
+            Press(keyboard);
+            yield return null;
+            var button = Object.FindObjectsByType<Button>(FindObjectsInactive.Exclude)
+                .First(b => b.interactable && b.GetComponent<RectTransform>() != null);
+            var rect = (RectTransform)button.transform;
+            var canvas = button.GetComponentInParent<Canvas>();
+            var pos = RectTransformUtility.WorldToScreenPoint(
+                canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera, rect.TransformPoint(rect.rect.center));
+            InputSystem.QueueStateEvent(mouse, new MouseState { position = pos }.WithButton(MouseButton.Left));
+            yield return null;
+            Check(!BowController.instance.isShooting, "UI pointer does not shoot");
+            InputSystem.QueueStateEvent(mouse, new MouseState { position = Vector2.zero });
+            yield return null;
+            int arrows = GameManager.instance.arrowCount;
+            InputSystem.QueueStateEvent(mouse, new MouseState { position = new Vector2(Screen.width / 2, Screen.height / 2) }.WithButton(MouseButton.Left));
+            yield return null;
+            Check(BowController.instance.isShooting, "World pointer starts one bow shot");
+            InputSystem.QueueStateEvent(mouse, new MouseState());
+            while (BowController.instance.isShooting) yield return null;
+            Check(GameManager.instance.arrowCount == arrows - 1, "Single arrow cost");
+            Press(keyboard, Key.K);
+            yield return null;
+            Press(keyboard);
+            yield return null;
+            var marker = Object.FindObjectsByType<CheckPointController>(FindObjectsInactive.Exclude).First();
+            body = player.GetComponent<Rigidbody2D>();
+            body.position = marker.GetComponent<Collider2D>().bounds.center;
+            Physics2D.SyncTransforms();
+            until = Time.time + .2f;
+            while (Time.time < until) yield return null;
+            Check(GameManager.instance.lastCheckPointPos == marker.transform.position, "Level3 checkpoint trigger");
+            Press(keyboard, Key.D);
+            yield return null;
+            PlayerHealthController.instance.Die();
+            yield return null;
+            Check(Field<float>(player, "moveInput") == 0, "Respawn requires a fresh direction");
+            Press(keyboard);
+            yield return null;
+
+            // Exercise the actual scene button listeners independently of the desktop actions.
+            SceneManager.LoadScene("Level2");
+            while (SceneManager.GetActiveScene().name != "Level2") yield return null;
+            yield return null;
+            player = PlayerMovementController.instance;
+            player.SendMessage("OnApplicationFocus", true);
+            until = Time.time + .25f;
+            while (Time.time < until) yield return null;
+            player.spearButton.onClick.Invoke();
+            yield return null;
+            Check(player.spearPlayer.activeSelf, "Mobile spear button");
+            until = Time.time + .5f;
+            while (Time.time < until) yield return null;
+            player.bowButton.onClick.Invoke();
+            yield return null;
+            Check(player.bowPlayer.activeSelf, "Mobile bow button");
+            player.jumpButton.onClick.Invoke();
+            yield return null;
+            Check(Field<int>(player, "jumpCount") == 1 && player.GetComponent<Rigidbody2D>().linearVelocity.y > 0,
+                "Mobile jump button");
+            player.dashButton.onClick.Invoke();
+            yield return null;
+            Check(Field<bool>(player, "isDashing"), "Mobile dash button");
+        }
+        finally
+        {
+            InputSystem.RemoveDevice(keyboard);
+            InputSystem.RemoveDevice(mouse);
+            InputSystem.settings = originalSettings;
+            Object.Destroy(settings);
+        }
+    }
+}

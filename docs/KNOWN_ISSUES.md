@@ -108,3 +108,11 @@ M1 is resolved in the offline sandbox. Both original second-jump expectations no
 - At smaller desktop viewports the fixed Web template clips the HUD, the unavailable-ad notice and controls. In a larger Edge viewport the notice and a normal shop purchase worked. The unavailable path also emits a Unity error-level log.
 - The shop exchange graphic displays two spears for 20 coins. Each ExchangeSpearForCoin invocation trades one spear for 10 coins. Align the displayed transaction quantity with the intended interaction.
 - A forced scene switch while an active CanvasGroup fade was running produced a DOTween missing-target warning. Check the natural transition and cancel owned tweens if the warning reproduces.
+
+## Phase 5.1 follow-up
+
+- The two historical Level3 failures remain in the Phase 4.9 report. The probe searched for `ArrowController`. The shipped `ThrowableArrow` uses `ObjectController` and `SpearProjectile`. The new real-flight probe verifies two 8-damage impacts, repeat suppression, one charge per shot and expiry. No prefab or damage change was needed.
+- The player now reads keyboard and mouse actions alongside the mobile UI. Aim still reads the legacy pointer position at release. Confirm physical keyboard layouts, multitouch, hybrid input, backgrounding and actual Android controls on hardware.
+- Keep small desktop viewport clipping and the 2-spears/20-coins graphic versus the 1-spear/10-coins action open for Phase 5.2. Retain native rewarded-ad and host lifecycle checks as separate work.
+- The isolated batch Editor logged a SearchDatabase enumeration exception. A direct load during a fade can still produce the CanvasGroup warning. The production Editor reported a WebSocket warning on refresh and answered the next MCP read. Track these separately from gameplay assertions.
+- The first wide WebGL smoke run kept moving across a hidden tab with document focus still true. Keep the visibility-only regression in the browser gate. An Editor run after the smith interaction also failed the focus velocity check once. With diagnostic values recorded, the unchanged check passed twice. The cause of that Editor failure remains uncertain. Both post-fix wide Edge runs stopped stale movement after tab return. Browser logs still showed an early UIController update without an instance during direct setup.
