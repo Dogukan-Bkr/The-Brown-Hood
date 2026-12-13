@@ -163,6 +163,20 @@ The final isolated WebGL build succeeded with six scenes, 37,935,336 bytes, one 
 
 1. Run the offline sandbox above from the current worktree. Use `DesktopInputTests` as the targeted Play Mode filter, then run the entire Edit Mode and Play Mode suites. Compare fully qualified case names and parameters with Phase 5.1.
 2. Refresh the separate full-scene QA copy with the production scripts, matching plugin, Canvas prefab and template including metadata. Verify distinct application identity, no production configuration, signing material or shared Library, and the correct isolated marker. Run `ArrowPrefabRegression` and `DesktopSceneRegression` separately. The latter keeps the original 31 checks and appends seven hidden-control and real button checks. It stops on failure. Retain the exact velocity value and list any unreached checks.
-3. Select `PROJECT:BrownHoodResponsive` **only in the isolated project**. Build the six enabled WebGL scenes using Unity 6000.4.0f1. Serve the unchanged folder on loopback with Brotli encoding and the correct JS/WASM MIME types. Use fresh profiles without external network access. The production template setting requires separate approval.
+3. Select `PROJECT:BrownHoodResponsive` in the isolated project. Build the six enabled WebGL scenes using Unity 6000.4.0f1. Serve the unchanged folder on loopback with Brotli encoding and the correct JS/WASM MIME types. Use fresh profiles without external network access. Production selection is now recorded in commit 2e067a9.
 4. For desktop use 1920×1080, 1366×768, 1280×720, 1024×768, 978×546, 960×600, 800×600, 752×521 and 640×360. For phones use 844×390, 667×375, 568×320, 390×844, 360×800 and 320×568. Add both orientations of a 1024×768 tablet. Repeat at DPR 1, 2 and 3. Compare the live DOM rectangle against the viewport and scroll extent. Record backing pixels, context count, heap capacity, console severity and screenshots for each state.
 5. Separate the natural Start route through EnterScene from direct Canvas scene and panel messages used for repeatable setup. Check the interactive control at its current location. Aim hides pause, so clicking the former pause location tests the world. Check fullscreen admission and rejection in a local scrollable host. Record synthetic input and renderer details. Device and portal checks remain independent.
+
+## Phase 5.3 Bridge checks
+
+Run `node --test Tools/Testing/BridgeCoreTests.cjs` from the checkout. These tests exercise the production template with fake SDK, DOM, clock and Unity loader boundaries. Run the existing disposable NUnit sandbox separately. It does not install Bridge. Keep the real arrow, scene, menu and browser checks separate from NUnit.
+
+Recreate the pinned local package in a separate checkout of [bridge-unity v2.5.0](https://github.com/Playgama/bridge-unity/releases/tag/v2.5.0). Run this command from that checkout and verify the archive against the Git tree before replacing any package.
+
+```sh
+git -c core.autocrlf=false archive --format=tar.gz --prefix=package/ --output=com.playgama.bridge-2.5.0-a9c2b638ded98e50269947468cf82e6504bc7e85.tgz a9c2b638ded98e50269947468cf82e6504bc7e85 -- package.json package.json.meta LICENSE LICENSE.meta Runtime.meta Runtime/Plugins Runtime/Plugins.meta Runtime/Scripts Runtime/Scripts.meta
+```
+
+The archive used here has SHA-256 `ada4286c3d9f55b5bafb4c72097d99d2a116d9b1a67848a7623601aaf959a7a0`. Git versions can change compression. Verify all 116 uncompressed entries against the commit. Keep the package beside manifest.json. UPM normalizes the cached package.json and adds its own fingerprint. Expect an unsigned local package warning. Do not run the stock installer or add a second loader.
+
+For browser QA serve an isolated unmodified build on loopback with correct Brotli headers. Use disposable profiles. Fulfill the exact stable script URL with verified bytes from that URL while blocking all other external requests. Capture script, init resolution, Unity instance, loader removal, game_ready dispatch and promise settlement times. Exercise blocked CDN access too. A successful mock reply proves local integration only. Repeat through the real host after explicit authorization. Never bundle a test SDK override in the player.

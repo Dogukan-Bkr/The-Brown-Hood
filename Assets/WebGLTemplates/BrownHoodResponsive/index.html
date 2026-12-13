@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <script src="https://bridge.playgama.com/v2/stable/playgama-bridge.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#1d130f">
   <title>{{{ PRODUCT_NAME }}}</title>
@@ -31,10 +32,10 @@
       <span><kbd>E</kbd> Interact</span><span><kbd>Esc</kbd> Close panel</span>
     </aside>
   </main>
-  <script src="Build/{{{ LOADER_FILENAME }}}"></script>
+  <script src="bridge-core.js"></script>
   <script src="layout.js"></script>
   <script>
-    startGame({
+    window.brownHoodBridge.start({
       dataUrl: "Build/{{{ DATA_FILENAME }}}",
       frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
 #if USE_THREADS
@@ -51,7 +52,7 @@
       productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
       productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
       matchWebGLToCanvasSize: false
-    });
+    }, "Build/{{{ LOADER_FILENAME }}}");
   </script>
 </body>
 </html>

@@ -119,8 +119,17 @@ M1 is resolved in the offline sandbox. Both original second-jump expectations no
 
 ## Phase 5.2 risks and superseded findings
 
-- The fixed-size Default template still clips a small player. The new template corrects the geometry in the isolated build. Production selection is pending approval. Keep the Phase 4.9 results above for comparison.
+- The fixed-size Default template still clips a small player. The new template corrects the geometry in the isolated build. Activation was approved and committed in 2e067a9. Keep the Phase 4.9 results above for comparison.
 - The center exchange offer now reads one spear and ten coins, matching the existing transaction. One click from either starting inventory passed with the actual Level2 button. The first enlarged panels covered a touch weapon selector. Gameplay controls now follow the stored preference only when those panels are closed.
 - Retain the earlier focus failure. In the first two 5.2 Editor runs after a smith purchase, horizontal input and knockback were zero but X velocity was about -1.7452e-6 and -5.8174e-7. Both runs stopped at check 18. The two later runs passed the unchanged exact-zero assertion. Physics timing is a hypothesis. Do not close this intermittent issue based on the two passes.
 - In an early iframe run a size change caused a ResizeObserver delivery error and a Unity dialog. The template now batches layout changes in an animation frame. Keep both fullscreen permission paths in the browser matrix. A host can decline an otherwise enabled request.
 - Small landscape controls and portrait text still need ergonomic validation on devices. Retain the early UIController warning and the existing error-level log when a rewarded ad is unavailable. The normal purchase path works offline. No live native ad or host integration was exercised.
+
+## Phase 5.3 findings
+
+- The first WebGL build stopped after a successful GameReady because MultiplayerModule.Update asked for getMultiplayerSnapshot. The final template supplies only the room membership flag needed by the unconnected SDK. Keep the first failure and rerun a real player on every upgrade. The deterministic startup test now covers this binding.
+- The prior Editor focus issue remains open after two additional 38/38 passes. Do not relax the exact comparison. Chrome and Edge denied fullscreen in the headless profiles. Opera GX entered and exited successfully. Keep real device and host checks open.
+- Under concurrent browser load the 978 by 546 pause measurement at DPR 2 kept a 1024 by 640 canvas and a 994 by 574 document. The same step in a single-profile replay fit at 812.796875 by 508 CSS pixels. Delayed resize processing is a hypothesis. Track frame delivery and input alignment under load before treating this as resolved.
+- A missing CDN script prevents startup, with a reload message. The synchronous first download is subject to browser network timeouts. Local SDK tests do not establish portal approval. The stable JavaScript channel can change independently of the Unity archive. Local packages have no registry signature.
+- The SDK can maintain a guest ID in browser storage independently of the game's save system. [Bridge analytics](https://github.com/Playgama/bridge/blob/07d0b0703ac658e749d7516368c1df3456595bc9/src/modules/analytics/AnalyticsModule.ts) disables reporting on loopback. On Playgama the optional event flag alone does not disable all internal telemetry. Review the live host data flow before publishing or testing an account.
+- The missing HUD warning was absent in this menu/level route. Keep the gameplay-scene diagnostic. The unavailable rewarded-ad log remains open for Phase 5.5.

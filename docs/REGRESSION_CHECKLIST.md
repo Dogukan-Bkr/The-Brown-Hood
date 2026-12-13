@@ -85,3 +85,12 @@ Use the accepted Phase 3.5 evidence and record a fresh result for each candidate
 - [ ] Open the smith with E and with a tap. Check the center offer reads one spear for ten coins and applies once from inventories of one and two spears. Check a normal purchase and the unavailable notice without an ad provider.
 - [ ] Hold a direction across resize, fullscreen and a hidden tab. Use a visible aim control for the UI click and check ammunition before and after one world click. Repeat the exact Editor focus assertion and keep every failed attempt.
 - [ ] Test both fullscreen permission policies in a local iframe. Confirm that game keys do not scroll the host. Repeat on a physical phone, hybrid input device and a real approved host before release.
+
+## Phase 5.3 Bridge core
+
+- [ ] Verify the pinned runtime archive, Unity and package versions, WebGL-only interop, template selection and the two pre-existing settings diffs.
+- [ ] Validate the root config against the stable schema. Verify one SDK script and one Unity instance, including across a trip back to MainMenu.
+- [ ] Check missing SDK, rejected init, timeout, duplicate completion and message rejection. No failed path may signal readiness.
+- [ ] Record visibility, rendered StartGame hit target, loader removal and a single GameReady call in fresh browser profiles. Keep SDK mock and portal results separate.
+- [ ] Repeat the 176 NUnit cases, separate JS suite, real arrow, focus, responsive matrix, iframe, keyboard, touch, shop and unavailable-ad checks. Preserve every failed run.
+- [ ] Recheck host pause/audio, real device ergonomics, iframe permissions and live portal policy in separately authorized work.

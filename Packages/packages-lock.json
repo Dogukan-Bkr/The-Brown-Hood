@@ -17,6 +17,12 @@
       },
       "hash": "81542a7e86292b5c4c21b1782c5af23b567f45ce"
     },
+    "com.playgama.bridge": {
+      "version": "file:com.playgama.bridge-2.5.0-a9c2b638ded98e50269947468cf82e6504bc7e85.tgz",
+      "depth": 0,
+      "source": "local-tarball",
+      "dependencies": {}
+    },
     "com.unity.2d.animation": {
       "version": "14.0.3",
       "depth": 1,

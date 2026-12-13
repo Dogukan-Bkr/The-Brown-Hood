@@ -56,4 +56,12 @@ The Phase 5.1 handoff required approval for Phase 5.2. The proposed UI scope is 
 
 ## Phase 5.2 responsive WebGL and adaptive UI
 
-The implementation and isolated validation use BrownHoodResponsive. The production player still selects the built-in Default template. Review the single WebGL template field separately from local ProjectSettings changes. Rebuild after approval and repeat the two historical viewport cases. Preserve the exact-zero focus failure record and repeat the same checks under load. Keep the small-screen, physical hardware and real portal gates open. Phase 5.3 requires a separate decision.
+The implementation and isolated validation use BrownHoodResponsive. Production now selects the responsive template. The separate activation build passed both historical viewport cases. Preserve the exact-zero focus failure record and repeat the same checks under load. Keep the small-screen, physical hardware and real portal gates open. Phase 5.3 was subsequently authorized.
+
+## Phase 5.3 handoff
+
+Activation commit `2e067a9` selected BrownHoodResponsive. Phase 5.3 adds the Bridge startup and first interactive frame signal. Local mock verification cannot establish host readiness or moderation acceptance.
+
+Phase 5.4 remains pending approval. Read the initial host audio policy, then bridge audio_state_changed and pause_state_changed to the corresponding Unity events and unsubscribe on disposal. Combine host pause, document visibility, game menu pause and future ad presentation as independent reasons. Preserve the player's sound preference and previous time scale. Reuse WebGLInputVisibility to clear held input and require a fresh press. Test overlapping reasons, transitions, repeated events and return from a hidden tab. Never repeat GameReady when play resumes.
+
+Phase 5.5 remains separate. Keep null rewards on WebGL until the new provider has independent host tests. A future ad pause cannot grant a reward, bypass transaction ownership, or clear a different pause reason. Storage, localization, distribution and monetization approvals remain separate.

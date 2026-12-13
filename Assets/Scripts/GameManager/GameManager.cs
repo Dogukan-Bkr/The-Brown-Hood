@@ -48,6 +48,9 @@ public class GameManager : MonoBehaviour
         SetStartHP(scene.name);
         SetStartResources(scene.name);
 
+        // These scenes own menu controls, not a gameplay HUD. Keep the level state reset above.
+        if (scene.name == "MainMenu" || scene.name == "Credit") return;
+
         if (UIController.instance != null)
         {
             UIController.instance.UpdateUI();

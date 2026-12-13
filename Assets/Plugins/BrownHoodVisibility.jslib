@@ -1,4 +1,9 @@
 mergeInto(LibraryManager.library, {
+    TBH_CanNotifyPlatform: function () {
+        var platform = window['brownHoodBridge'];
+        return platform && platform['canNotify']() ? 1 : 0;
+    },
+
     TBH_GameplayCanvas: function (active) {
         var canvas = Module['canvas'];
         canvas.dataset.gameplay = active ? 'on' : 'off';

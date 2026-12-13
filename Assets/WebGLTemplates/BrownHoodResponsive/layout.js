@@ -1,4 +1,4 @@
-function startGame(config) {
+function startGame(config, reportProgress) {
   const get = id => document.getElementById(id);
   const canvas = get('unity-canvas');
   const game = get('game');
@@ -87,15 +87,13 @@ function startGame(config) {
     focus();
   });
 
-  createUnityInstance(canvas, config, value => {
+  return createUnityInstance(canvas, config, value => {
     get('loading').querySelector('progress').value = value;
+    reportProgress(value);
   }).then(instance => {
     player = instance;
     get('loading').hidden = true;
     fit();
     if (window.parent === window) focus();
-  }).catch(error => {
-    get('loading').textContent = 'Unable to load. Please reload the game.';
-    console.error(error);
   });
 }
