@@ -96,7 +96,7 @@ public sealed class EconomyHealthCharacterizationTests : CharacterizationFixture
     public void CurrentUnavailableRewardedAdDoesNotGrantCoins()
     {
         Put(manager, "coinCount", 7);
-        LogAssert.Expect(LogType.Error, "Rewarded ad not ready.");
+        LogAssert.Expect(LogType.Log, "Rewarded ad not ready.");
         Call(ui, "GetCoinByAd");
         Assert.That(Get<int>(manager, "coinCount"), Is.EqualTo(7));
     }

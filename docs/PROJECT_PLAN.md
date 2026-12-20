@@ -64,10 +64,18 @@ Activation commit `2e067a9` selected BrownHoodResponsive. Phase 5.3 adds the Bri
 
 Phase 5.4 was subsequently authorized for the following work. Read the initial host audio policy, then bridge audio_state_changed and pause_state_changed to the corresponding Unity events and unsubscribe on disposal. Combine host pause, document visibility, game menu pause and future ad presentation as independent reasons. Preserve the player's sound preference and previous time scale. Reuse WebGLInputVisibility to clear held input and require a fresh press. Test overlapping reasons, transitions, repeated events and return from a hidden tab. Never repeat GameReady when play resumes.
 
-Phase 5.5 remains separate. Keep null rewards on WebGL until the new provider has independent host tests. A future ad pause cannot grant a reward, bypass transaction ownership, or clear a different pause reason. Storage, localization, distribution and monetization approvals remain separate.
+Original Phase 5.3 plan, since superseded by Phase 5.5. Keep null rewards on WebGL until the new provider has independent host tests. A future ad pause cannot grant a reward, bypass transaction ownership, or clear a different pause reason. Storage, localization, distribution and monetization approvals remain separate.
 
 ## Phase 5.4 handoff
 
 Keep host policy, local layout and actual distribution approval separate. Verify pause, visibility, initial mute and return from background on the authorized host and physical hardware. Review telemetry and guest storage before any live host session.
 
-Phase 5.5 needs separate approval. A future ad presentation may acquire HostLifecycle.SetPresentation(true) only for its own active presentation. Release that same reason on every terminal path, including failure, close, disposal and an unscaled watchdog. A stale callback must never release another presentation. A host resume cannot override the menu, hidden state or presentation. Leave audio permission and user sound settings intact. Keep settlement with RewardTransaction. Neither pause nor resume grants a reward. WebGL still uses the null provider.
+Original Phase 5.4 proposal, superseded by the Phase 5.5 policy below. A future ad presentation may acquire HostLifecycle.SetPresentation(true) only for its own active presentation. Release that same reason on every terminal path, including failure, close, disposal and an unscaled watchdog. A stale callback must never release another presentation. A host resume cannot override the menu, hidden state or presentation. Leave audio permission and user sound settings intact. Keep settlement with RewardTransaction. Neither pause nor resume grants a reward. WebGL still uses the null provider.
+
+## Phase 5.5 implementation and release gates
+
+The WebGL shop now uses Bridge. This supersedes the Phase 5.4 proposal to release a fullscreen hold on disposal or watchdog expiry. Neither proves dismissal. The economic owner can expire independently of the presentation. See [Architecture](ARCHITECTURE.md) and [Testing](TESTING.md).
+
+Keep live ads, distribution and privacy review pending. Rule 2.1.2 in the [advertising requirements](https://wiki.playgama.com/playgama/game-requirements/advertising-requirements) calls for interstitials. They are outside this implementation. Resolve the product and platform requirement separately. No banner, multiplier, auto-show or revive was added.
+
+Phase 5.6 still needs approval. Use the measured WebGL size, frame and resize evidence before selecting optimizations. For Phase 7 separately decide whether a recovery offer is appropriate under the then-current rules. Sections 2.2.3 and 2.2.4 limit recovery to at most one offer per attempt. Never present it after every death. Keep it optional and preserve a way to continue without ads.

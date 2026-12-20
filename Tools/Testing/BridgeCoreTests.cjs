@@ -335,3 +335,152 @@ test('failed player load releases the SDK event handlers', async () => {
   assert.equal(p.dom.count(), 0);
   assert.equal(p.core.canNotify(), false);
 });
+
+async function shop(setup = () => {}, early = false) {
+  const p = page(), events = bus(), shows = [];
+  const emit = state => {
+    p.sdk.advertisement.rewardedState = state;
+    events.emit('rewarded_state_changed', state);
+  };
+  p.sdk.EVENT_NAME.REWARDED_STATE_CHANGED = 'rewarded_state_changed';
+  const ads = p.sdk.advertisement = {
+    ...events, isRewardedSupported: true, interstitialState: 'closed', rewardedState: 'closed',
+    showRewarded(id) { shows.push(id); this.rewardedPlacement = id; emit('loading'); }
+  };
+  setup(ads);
+  await p.start();
+  const load = async () => { await p.loaders[0].onload(); await p.notify(); };
+  if (!early) await load();
+  return { ...p, shows, emit, ads, load, states: () => p.sent.filter(a => a[1] === 'OnRewardedStateChanged').map(a => a[2]) };
+}
+
+test('reward bindings wait for the player and GameReady, subscribing once', async () => {
+  const p = await shop(undefined, true);
+  await p.start();
+  assert.equal(p.ads.count(), 1);
+  assert.equal(p.window.getIsRewardedSupported(), 'false');
+  p.window.showRewarded('coin');
+  assert.deepEqual(p.shows, []);
+  await p.load();
+  assert.equal(p.window.getIsRewardedSupported(), 'true');
+  assert.deepEqual(p.shows, []);
+});
+
+for (const id of ['coin','arrow','spear','health']) {
+  test('only the active ' + id + ' request receives the ordered SDK stream', async () => {
+    const p = await shop();
+    p.window.showRewarded('unknown');
+    p.window.showRewarded(id);
+    p.window.showRewarded('arrow');
+    assert.deepEqual(p.shows, [id]);
+    assert.equal(p.window.getIsRewardedSupported(), 'false');
+    for (const s of ['opened','rewarded','rewarded','closed','closed']) p.emit(s);
+    assert.deepEqual(p.states(), ['loading','opened','rewarded','closed']);
+    assert.ok(p.sent.every(a => a[0] === 'PlaygamaBridge'));
+    assert.equal(p.window.getRewardedPlacement(), '');
+    assert.equal(p.window.getIsRewardedSupported(), 'true');
+  });
+}
+
+for (const key of ['showRewarded','isRewardedSupported','on','off']) {
+  test('missing ' + key + ' prevents dispatch', async () => {
+    const p = await shop(a => { delete a[key]; });
+    assert.equal(p.window.getIsRewardedSupported(), 'false');
+    p.window.showRewarded('coin');
+    assert.deepEqual(p.shows, []);
+    assert.deepEqual(p.states(), ['failed']);
+  });
+}
+
+test('unsupported mock, interstitial and host pause block requests', async () => {
+  const p = await shop(a => { a.isRewardedSupported = false; });
+  assert.equal(p.window.getIsRewardedSupported(), 'false');
+  p.ads.isRewardedSupported = true;
+  p.ads.interstitialState = 'opened';
+  assert.equal(p.window.getIsRewardedSupported(), 'false');
+  p.ads.interstitialState = 'closed';
+  p.events.emit('pause_state_changed', true);
+  assert.equal(p.window.getIsRewardedSupported(), 'false');
+  assert.deepEqual(p.shows, []);
+});
+
+test('closing without reward never synthesizes confirmation', async () => {
+  const p = await shop();
+  p.window.showRewarded('coin');
+  p.emit('opened'); p.emit('closed'); p.emit('rewarded'); p.emit('closed');
+  assert.deepEqual(p.states(), ['loading','opened','closed']);
+  assert.equal(p.window.getIsRewardedSupported(), 'false');
+});
+
+test('wrong placement or invalid state quarantines the page until reload', async () => {
+  for (const wrong of [true,false]) {
+    const p = await shop();
+    p.window.showRewarded('arrow');
+    if (wrong) p.ads.rewardedPlacement = 'coin';
+    p.emit(wrong ? 'opened' : { state:'rewarded' });
+    assert.equal(p.sent.at(-1)[1], 'OnRewardUncertain');
+    p.ads.rewardedPlacement = 'arrow';
+    p.emit('closed');
+    assert.deepEqual(p.states(), ['loading','closed']);
+    assert.equal(p.window.getIsRewardedSupported(), 'false');
+  }
+});
+
+test('no synchronous loading, throw or rejection before dispatch fails without earning', async () => {
+  for (const show of [() => {}, () => { throw Error(); }, () => Promise.reject(Error()), () => Promise.resolve(true)]) {
+    const p = await shop(a => { a.showRewarded = show; });
+    p.window.showRewarded('coin');
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(p.states(), ['failed']);
+  }
+});
+
+test('rejection after loading abandons payment but waits for actual dismissal', async () => {
+  const p = await shop(a => {
+    const show = a.showRewarded.bind(a);
+    a.showRewarded = id => { show(id); return Promise.reject(Error()); };
+  });
+  p.window.showRewarded('coin');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(p.sent.at(-1)[1], 'OnRewardUncertain');
+  assert.deepEqual(p.states(), ['loading']);
+  p.emit('failed');
+  assert.deepEqual(p.states(), ['loading','failed']);
+});
+
+test('stale promise rejection cannot invalidate another presentation', async () => {
+  let rejectOld;
+  const p = await shop();
+  const show = p.ads.showRewarded.bind(p.ads);
+  p.ads.showRewarded = id => { show(id); return new Promise((_, reject) => { rejectOld = reject; }); };
+  p.window.showRewarded('coin');
+  p.emit('failed');
+  p.ads.showRewarded = show;
+  p.window.showRewarded('arrow');
+  rejectOld(Error());
+  await new Promise(resolve => setImmediate(resolve));
+  p.emit('opened'); p.emit('closed');
+  assert.ok(!p.sent.some(a => a[1] === 'OnRewardUncertain'));
+  assert.deepEqual(p.states(), ['loading','failed','loading','opened','closed']);
+});
+
+test('BFCache keeps one subscription and final page exit removes it', async () => {
+  const p = await shop();
+  p.window.showRewarded('coin');
+  p.dom.emit('pagehide', { persisted:true });
+  assert.equal(p.ads.count(), 1);
+  p.emit('opened');
+  p.dom.emit('pagehide', { persisted:false });
+  p.core.dispose();
+  p.emit('rewarded');
+  assert.equal(p.ads.count(), 0);
+  assert.equal(p.window.getIsRewardedSupported(), 'false');
+  assert.deepEqual(p.states(), ['loading','opened']);
+});
+
+test('production exposes no reward emitter or fixture switch and ships only four placement ids', () => {
+  const config = JSON.parse(fs.readFileSync(path.resolve(__dirname,
+    '../../Assets/WebGLTemplates/BrownHoodResponsive/playgama-bridge-config.json'), 'utf8'));
+  assert.deepEqual(config.advertisement.rewarded.placements, ['coin','arrow','spear','health'].map(id => ({id})));
+  assert.doesNotMatch(script, /_setRewardedState|fakeReward|debugReward|mockReward|window\.onReward\b/i);
+});

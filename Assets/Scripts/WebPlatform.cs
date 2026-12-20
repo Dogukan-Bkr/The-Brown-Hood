@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using Playgama;
+using Playgama.Modules.Advertisement;
 using Playgama.Modules.Platform;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -18,6 +19,33 @@ internal static class WebPlatform
     internal static bool ExternalLinksAllowed { get; private set; }
 
     private static PlatformModule subscribed;
+
+    [DllImport("__Internal")]
+    private static extern int TBH_HasRewardBindings();
+
+    internal sealed class RewardedBridge : IPlaygamaRewardedBridge
+    {
+        private System.Action<RewardedState> listener;
+        private AdvertisementModule module;
+
+        public bool CanRequest => subscribed != null && TBH_HasRewardBindings() != 0 &&
+            Bridge.advertisement.isRewardedSupported;
+
+        public void Show(string placement, System.Action<string, string> onState)
+        {
+            var source = module = Bridge.advertisement;
+            listener = state => onState(state.ToString(), source.rewardedPlacement);
+            source.rewardedStateChanged += listener;
+            source.ShowRewarded(placement);
+        }
+
+        public void Detach()
+        {
+            if (module != null) module.rewardedStateChanged -= listener;
+            module = null;
+            listener = null;
+        }
+    }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void Connect()
@@ -39,6 +67,7 @@ internal static class WebPlatform
             subscribed.pauseStateChanged -= HostLifecycle.SetHostPaused;
             subscribed.audioStateChanged -= HostLifecycle.SetAudioEnabled;
         }
+        PlaygamaRewardedAdProvider.Shutdown();
         subscribed = null;
         HostLifecycle.End();
     }

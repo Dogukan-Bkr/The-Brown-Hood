@@ -21,6 +21,11 @@ internal sealed class WebGLInputVisibility : MonoBehaviour
     [Preserve]
     private void OnPageHidden(string value) => HostLifecycle.SetHidden(value == "true");
 
+    [Preserve]
+    private void OnRewardUncertain(string _) => PlaygamaRewardedAdProvider.Uncertain();
+
+    private void Update() => PlaygamaRewardedAdProvider.Tick(Time.realtimeSinceStartupAsDouble);
+
     private void OnDestroy()
     {
         Stop();

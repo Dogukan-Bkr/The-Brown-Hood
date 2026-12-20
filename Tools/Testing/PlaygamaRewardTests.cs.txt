@@ -1,0 +1,265 @@
+#if UNITY_EDITOR
+using System;
+using System.Reflection;
+using NUnit.Framework;
+using UnityEngine;
+
+[Category("Expected")]
+public sealed class PlaygamaRewardTests : RiskFixture
+{
+    private const BindingFlags Static = BindingFlags.NonPublic | BindingFlags.Static;
+    private object bridge, provider;
+    private bool paused;
+    private float volume;
+    private object Showing => manager.GetType().GetProperty("ShowingReward", Members).GetValue(manager);
+    private int Coins => Read<int>(manager, "coinCount");
+    private static Type Policy => GameType("PlaygamaRewardedAdProvider");
+    private static void Host(string name, params object[] args) =>
+        GameType("HostLifecycle").GetMethod(name, Static).Invoke(null, args);
+    private static void ResetPolicy() => Policy.GetMethod("Shutdown", Static).Invoke(null, null);
+    private void Flag(string flag, bool value = true) => bridge.GetType().GetField(flag).SetValue(bridge, value);
+    private T Probe<T>(string name) => (T)bridge.GetType().GetField(name).GetValue(bridge);
+    private void Emit(params string[] states)
+    {
+        foreach (var state in states) Call(bridge, "Emit", state);
+    }
+    private void Request(string id = "Coin") => Call(ui, "Get" + id + "ByAd");
+    private string Status() => Call(provider, "GetAvailability", Enum.Parse(GameType("RewardedPlacement"), "Coin")).ToString();
+
+    [SetUp]
+    public void BeginShop()
+    {
+        paused = AudioListener.pause;
+        volume = AudioListener.volume;
+        AudioListener.pause = false;
+        AudioListener.volume = .4f;
+        Time.timeScale = .35f;
+        ResetPolicy();
+        Host("Begin", false, false, true);
+        bridge = Activator.CreateInstance(GameType("FakeRewardBridge"), true);
+        provider = Call(bridge, "Create");
+        Put(manager, "coinCount", 0);
+        Call(ui, "InitializeShop", provider);
+    }
+
+    [TearDown]
+    public void EndShop()
+    {
+        try { ((IDisposable)provider)?.Dispose(); ResetPolicy(); }
+        finally
+        {
+            Host("End");
+            AudioListener.pause = paused;
+            AudioListener.volume = volume;
+        }
+    }
+
+    [Test]
+    public void EditorFactoryRemainsOfflineAndUninitializedWebProviderRejects()
+    {
+        var editor = GameType("RewardedAdProviders").GetMethod("Create", Static).Invoke(null, null);
+        Assert.That(editor.GetType().Name, Is.EqualTo("NullRewardedAdProvider"));
+        using (var fresh = (IDisposable)Call(bridge, "Create"))
+            Assert.That(Call(fresh, "IsReady", Enum.Parse(GameType("RewardedPlacement"), "Coin")), Is.False);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void CapabilityUnavailableDoesNotBlockShop(bool throws)
+    {
+        Flag("Supported", false);
+        Flag("ThrowCapability", throws);
+        Assert.That(Status(), Is.EqualTo("Unavailable"));
+        Request();
+        Assert.That(Probe<int>("Requests"), Is.Zero);
+        Put(manager, "coinCount", 30);
+        Call(ui, "BuySpear");
+        Assert.That(Coins, Is.Zero);
+        Assert.That(Read<int>(manager, "spearCount"), Is.EqualTo(2));
+    }
+
+    [TestCase("Coin","coinCount",25)]
+    [TestCase("Arrow","arrowCount",5)]
+    [TestCase("Spear","spearCount",3)]
+    public void SettlementOccursOnceAndOnlyOnConfirmedClose(string id, string balance, int amount)
+    {
+        Put(manager, balance, 0);
+        Request(id);
+        Assert.That(Probe<string>("Placement"), Is.EqualTo(id.ToLowerInvariant()));
+        Emit("Opened","Rewarded","Rewarded");
+        Assert.That(Read<int>(manager, balance), Is.Zero);
+        Assert.That(Time.timeScale, Is.Zero);
+        Emit("Closed","Rewarded","Closed");
+        Assert.That(Read<int>(manager, balance), Is.EqualTo(amount));
+        Assert.That(Probe<int>("Detaches"), Is.EqualTo(1));
+        Assert.That(Time.timeScale, Is.EqualTo(.35f));
+    }
+
+    [TestCase(10,60,1)]
+    [TestCase(95,100,1)]
+    [TestCase(100,100,0)]
+    public void HealthRespectsCapAndDoesNotAdvertiseAtFullHealth(int initial, int final, int count)
+    {
+        var health = Game("PlayerHealthController");
+        SetSingleton("PlayerHealthController", health);
+        Put(health,"maxHP",100);
+        Put(health,"currentHP",initial);
+        Request("Health");
+        Assert.That(Probe<int>("Requests"), Is.EqualTo(count));
+        if (count > 0) Assert.That(Probe<string>("Placement"), Is.EqualTo("health"));
+        Emit("Opened","Rewarded","Closed");
+        Assert.That(Read<int>(health, "currentHP"), Is.EqualTo(final));
+    }
+
+    [TestCase("Opened,Closed,Rewarded")]
+    [TestCase("Failed,Rewarded,Closed")]
+    [TestCase("Opened,Rewarded,Failed")]
+    [TestCase("Rewarded,Closed")]
+    public void IncompleteOrVetoedRewardCannotPay(string sequence)
+    {
+        Request();
+        Emit(sequence.Split(','));
+        Assert.That(Coins, Is.Zero);
+        Assert.That(Time.timeScale, Is.EqualTo(.35f));
+        Assert.That(Showing, Is.Null);
+    }
+
+    [Test]
+    public void OverlappingRequestsAndRapidRetryStayLocal()
+    {
+        Request(); Request(); Request("Arrow");
+        Assert.That(Status(), Is.EqualTo("PresentationPending"));
+        Emit("Failed");
+        Assert.That(Status(), Is.EqualTo("TemporarilyUnavailable"));
+        Request();
+        Assert.That(Probe<int>("Requests"), Is.EqualTo(1));
+        Assert.That(Coins, Is.Zero);
+    }
+
+    [TestCase("ThrowShow",false)]
+    [TestCase("ThrowAfterLoading",true)]
+    public void ExceptionDistinguishesDispatchFromUncertainFullscreen(string flag, bool waiting)
+    {
+        Flag(flag);
+        Request();
+        Assert.That(AudioListener.pause, Is.EqualTo(waiting));
+        Assert.That(Showing, Is.Null);
+        Emit("Opened","Rewarded","Closed");
+        Assert.That(Coins, Is.Zero);
+        Assert.That(AudioListener.pause, Is.False);
+    }
+
+    [Test]
+    public void CleanupExceptionDisablesFutureRequestsAndIgnoresLeakedDelegate()
+    {
+        Flag("ThrowCleanup");
+        Request();
+        Emit("Opened","Rewarded","Closed","Rewarded","Closed");
+        Assert.That(Coins, Is.EqualTo(25));
+        Assert.That(Status(), Is.EqualTo("Unavailable"));
+        Assert.That(Time.timeScale, Is.EqualTo(.35f));
+    }
+
+    [Test]
+    public void TimeoutEndsTransactionButDoesNotReleasePresentation()
+    {
+        Request();
+        Emit("Opened","Rewarded");
+        Policy.GetMethod("Tick", Static).Invoke(null, new object[] { double.MaxValue });
+        Assert.That(Showing, Is.Null);
+        Assert.That(Status(), Is.EqualTo("PresentationPending"));
+        Assert.That(Time.timeScale, Is.Zero);
+        Assert.That(AudioListener.pause);
+        Emit("Closed");
+        Assert.That(Coins, Is.Zero);
+        Assert.That(Time.timeScale, Is.EqualTo(.35f));
+    }
+
+    [Test]
+    public void WrongPlacementCannotReleaseOrPay()
+    {
+        Request();
+        var listener = Probe<Action<string,string>>("Listener");
+        listener("Closed","arrow");
+        Assert.That(Time.timeScale, Is.Zero);
+        Emit("Opened","Rewarded","Closed");
+        Assert.That(Coins, Is.Zero);
+    }
+
+    [Test]
+    public void DisposedOwnerDrainsBeforeReplacementAndOldDelegateCannotReleaseIt()
+    {
+        Request();
+        var old = Probe<Action<string,string>>("Listener");
+        Call(ui,"OnDestroy");
+        provider = Call(bridge,"Create");
+        Call(ui,"InitializeShop",provider);
+        Assert.That(Status(), Is.EqualTo("PresentationPending"));
+        Emit("Opened","Rewarded","Closed");
+        Assert.That(Coins, Is.Zero);
+        // Advance only the local reuse barrier, never the active presentation.
+        Policy.GetField("nextRequest", Static).SetValue(null, 0d);
+        Request();
+        Emit("Opened");
+        old("Rewarded","coin"); old("Closed","coin");
+        Assert.That(Time.timeScale, Is.Zero);
+        Emit("Closed");
+        Assert.That(Coins, Is.Zero);
+        Assert.That(Probe<int>("Requests"), Is.EqualTo(2));
+    }
+
+    [Test]
+    public void ChangedLevelSessionCannotCollect()
+    {
+        Request();
+        Emit("Opened","Rewarded");
+        manager.GetType().GetProperty("RewardSession", Members).SetValue(manager, new object());
+        Emit("Closed");
+        Assert.That(Coins, Is.Zero);
+    }
+
+    [Test]
+    public void ReplacedUiCannotCollect()
+    {
+        Request();
+        SetSingleton("UIController", Game("UIController"));
+        Emit("Opened","Rewarded","Closed");
+        Assert.That(Coins, Is.Zero);
+    }
+
+    [Test]
+    public void HealthOwnerIsCapturedBeforeShow()
+    {
+        var first = Game("PlayerHealthController");
+        SetSingleton("PlayerHealthController", first);
+        Put(first,"maxHP",100); Put(first,"currentHP",25);
+        Request("Health");
+        SetSingleton("PlayerHealthController", Game("PlayerHealthController"));
+        Emit("Opened","Rewarded","Closed");
+        Assert.That(Read<int>(first,"currentHP"), Is.EqualTo(25));
+    }
+
+    [TestCase("SetMenu")]
+    [TestCase("SetHidden")]
+    [TestCase("SetHostPaused")]
+    public void OtherPauseAndAudioOwnersSurviveClose(string reason)
+    {
+        Request();
+        Assert.That(AudioListener.pause);
+        Host("SetHostPaused", true); Host("SetHostPaused", false);
+        Emit("Opened","Rewarded");
+        Assert.That(AudioListener.pause);
+        Assert.That(Time.timeScale, Is.Zero);
+        Host(reason,true);
+        Host("SetAudioEnabled",false);
+        Emit("Closed");
+        Assert.That(Time.timeScale, Is.Zero);
+        Host(reason,false);
+        Assert.That(Time.timeScale, Is.EqualTo(.35f));
+        Assert.That(AudioListener.pause);
+        Host("SetAudioEnabled",true);
+        Assert.That(AudioListener.pause, Is.False);
+        Assert.That(AudioListener.volume, Is.EqualTo(.4f));
+    }
+}
+#endif

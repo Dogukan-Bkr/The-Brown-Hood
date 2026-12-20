@@ -1,4 +1,10 @@
 mergeInto(LibraryManager.library, {
+    TBH_HasRewardBindings: function () {
+        return typeof window['showRewarded'] === 'function' &&
+            typeof window['getIsRewardedSupported'] === 'function' &&
+            typeof window['getRewardedPlacement'] === 'function' ? 1 : 0;
+    },
+
     TBH_CanNotifyPlatform: function () {
         var platform = window['brownHoodBridge'];
         return platform && platform['canNotify']() ? 1 : 0;

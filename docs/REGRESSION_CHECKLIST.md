@@ -105,3 +105,14 @@ Use the accepted Phase 3.5 evidence and record a fresh result for each candidate
 - [ ] Record resize, observer, scheduled frame, applied canvas and pointer mapping on the 1024 by 768 to 978 by 546 DPR 2 transition with pause open. Keep the original failure.
 - [ ] Repeat on a real portal and physical devices after privacy review and permission. Local events alone cannot close these checks.
 - [ ] Retain the final matrix failure at DPR 3, pause at 800 by 600. Record both the first sample after 960 by 600 and the next completed fit. Check the 1600 by 1000 buffer independently of CSS bounds.
+
+## Phase 5.5 release checklist
+
+- [ ] Verify approved host placement mappings and inventory in an authorized test environment. Keep third-party ad networks out of WebGL.
+- [ ] Confirm the four labels, voluntary activation, decline and normal purchases without inventory or network. Verify the HP cap and no request at full health.
+- [ ] Capture loading, opened, rewarded, closed and failure ordering. Reject repeats and test late rewards across a scene change.
+- [ ] Hide the tab, pause the host, open the user menu and mute independently. A reward or timeout alone must never resume the game.
+- [ ] Simulate loss of terminal delivery. Check the recovery message, no second presentation and the actual closing path.
+- [ ] Verify audio with a real gesture and physical output in Opera GX, Chrome and Edge. Check a scene change while muted.
+- [ ] Recheck the focus failure under load and DPR 3 buffer timing. Keep the original failed observations.
+- [ ] Review telemetry, guest identity, consent, test inventory and platform requirements before release.

@@ -1,5 +1,15 @@
 {
   "$schema": "https://bridge.playgama.com/v2/stable/schema.json",
   "disableLoadingLogo": true,
-  "sendAnalyticsEvents": false
+  "sendAnalyticsEvents": false,
+  "advertisement": {
+    "rewarded": {
+      "placements": [
+        { "id": "coin" },
+        { "id": "arrow" },
+        { "id": "spear" },
+        { "id": "health" }
+      ]
+    }
+  }
 }

@@ -1,0 +1,133 @@
+using System.Collections;
+using System.Linq;
+using System.Reflection;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using static IsolatedSceneRun;
+
+// Batch-only Level2 regression. Install with PlaygamaBoundary in the sanitized project.
+public static class AdSceneRegression
+{
+    public static void Run() => Start("Level2", nameof(AdSceneRegression));
+
+    private static System.Type Type(string name) => typeof(GameManager).Assembly.GetType(name, true);
+    private static void Host(string name, params object[] args) =>
+        Type("HostLifecycle").GetMethod(name, BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, args);
+
+    public static IEnumerator Checks()
+    {
+        var scale = Time.timeScale;
+        var pause = AudioListener.pause;
+        var volume = AudioListener.volume;
+        var ui = UIController.instance;
+        var gm = GameManager.instance;
+        var player = PlayerMovementController.instance;
+        var health = PlayerHealthController.instance;
+        var body = player.GetComponent<Rigidbody2D>();
+        var fake = System.Activator.CreateInstance(Type("FakeRewardBridge"), true);
+        var provider = (IRewardedAdProvider)fake.GetType().GetMethod("Create").Invoke(fake, null);
+        void Emit(string state) => fake.GetType().GetMethod("Emit").Invoke(fake, new object[] { state });
+        try
+        {
+            player.SendMessage("OnApplicationFocus", true);
+            yield return null;
+            Host("Begin", false, false, true);
+            typeof(UIController).GetMethod("InitializeShop", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(ui, new object[] { provider });
+            player.OnSpearButtonClick();
+            yield return null;
+            var enemy = Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None)
+                .First(m => m is BatController || m is BeeController || m is BoarController || m is SpiderController);
+            var origin = enemy.transform.position;
+            var position = body.position;
+            int coins = gm.coinCount, arrows = gm.arrowCount, spears = gm.spearCount, hp = health.currentHP;
+            float start = Time.time, fixedStart = Time.fixedTime;
+            ui.adCoinButton.onClick.Invoke();
+            Check(Time.timeScale == 0 && AudioListener.pause, "Real shop click holds audio and simulation before Opened");
+            Emit("Opened");
+            ui.adArrowButton.onClick.Invoke();
+            Check((int)fake.GetType().GetField("Requests").GetValue(fake) == 1, "Only one request across placements");
+            player.MoveRight();
+            player.SetJumpButtonState(true);
+            SpearController.instance.OnAttackButtonPressed();
+            SpearController.instance.SpearAttack();
+            health.TakeDamage(1);
+            double end = Time.realtimeSinceStartupAsDouble + .4;
+            while (Time.realtimeSinceStartupAsDouble < end) yield return null;
+            Check(Time.time == start && Time.fixedTime == fixedStart, "Scaled and physics clocks held");
+            Check(body.position == position, "Movement and jump rejected");
+            Check(enemy.transform.position == origin && health.currentHP == hp, "Enemy frozen and damage rejected");
+            Check(!SpearController.instance.isAttacking, "Attack cannot begin");
+            Check(gm.spearCount == spears && gm.arrowCount == arrows, "No ammunition spent");
+            Check(AudioListener.pause && AudioListener.volume == volume, "Listener held without mixer changes");
+            Emit("Rewarded"); Emit("Rewarded");
+            Check(gm.coinCount == coins && Time.timeScale == 0, "Provisional reward does not release or pay");
+            Host("SetHostPaused", true);
+            ui.OpenPausePanel();
+            Emit("Closed"); Emit("Closed");
+            Check(gm.coinCount == coins + 25, "Exactly one coin award");
+            Check(ui.pausePanel.activeSelf && Time.timeScale == 0, "Menu survives close");
+            ui.ClosePausePanel();
+            Check(Time.timeScale == 0 && AudioListener.pause, "Host still holds after menu close");
+            Host("SetHostPaused", false);
+            Check(Time.timeScale == scale && AudioListener.pause == pause, "Baseline restored");
+            ui.buyArrowButton.onClick.Invoke();
+            Check(gm.coinCount == coins + 9 && gm.arrowCount == arrows + 2, "Existing 16 coin purchase works");
+            end = Time.realtimeSinceStartupAsDouble + 1.2;
+            while (Time.realtimeSinceStartupAsDouble < end) yield return null;
+            Check(Time.fixedTime > fixedStart, "Physics resumes");
+            ui.adArrowButton.onClick.Invoke();
+            Check(Time.timeScale == 0, "A confirmed terminal permits a new presentation");
+            Host("SetHidden", true);
+            Emit("Failed");
+            Check(gm.arrowCount == arrows + 2 && Time.timeScale == 0, "Hidden survives failure and no award");
+            Host("SetHidden", false);
+            Check(Time.timeScale == scale, "Visibility permits resume");
+            ContactProbe(0);
+            ContactProbe(.00010598f);
+        }
+        finally
+        {
+            provider.Dispose();
+            Type("PlaygamaRewardedAdProvider").GetMethod("Shutdown", BindingFlags.NonPublic | BindingFlags.Static)
+                .Invoke(null, null);
+            Host("End");
+            Time.timeScale = scale;
+            AudioListener.volume = volume;
+            AudioListener.pause = pause;
+        }
+    }
+
+    // Independent diagnostic bodies. No input, no gameplay code, no change to focus assertions.
+    private static void ContactProbe(float degrees)
+    {
+        var scene = SceneManager.CreateScene("ContactProbe" + degrees, new CreateSceneParameters(LocalPhysicsMode.Physics2D));
+        var material = new PhysicsMaterial2D("Probe") { friction = 0 };
+        try
+        {
+            var floor = new GameObject("floor");
+            var test = new GameObject("probe");
+            SceneManager.MoveGameObjectToScene(floor, scene);
+            SceneManager.MoveGameObjectToScene(test, scene);
+            floor.transform.rotation = Quaternion.Euler(0, 0, degrees);
+            floor.AddComponent<BoxCollider2D>().size = new Vector2(10,1);
+            test.transform.position = new Vector3(0,1.5f);
+            var collider = test.AddComponent<CapsuleCollider2D>();
+            collider.size = new Vector2(1,2);
+            var body = test.AddComponent<Rigidbody2D>();
+            body.freezeRotation = true;
+            body.gravityScale = 3;
+            collider.sharedMaterial = material;
+            body.linearVelocity = Vector2.zero;
+            var world = scene.GetPhysicsScene2D();
+            var points = new ContactPoint2D[4];
+            for (int step = 0; step < 12; step++)
+            {
+                bool simulated = world.Simulate(Time.fixedDeltaTime);
+                int count = collider.GetContacts(points);
+                Debug.Log($"ContactProbe degrees={degrees:R} step={step} simulated={simulated} contacts={count} nx={points[0].normal.x:R} vx={body.linearVelocityX:R}");
+            }
+        }
+        finally { SceneManager.UnloadSceneAsync(scene); Object.Destroy(material); }
+    }
+}

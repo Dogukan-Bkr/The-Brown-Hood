@@ -27,7 +27,7 @@ foreach ($id in @(
 $gameScripts = @(
     'HostLifecycle',
     'Advertising/IRewardedAdProvider', 'Advertising/RewardedAdProviders', 'Advertising/AdMobRewardedAdProvider',
-    'Advertising/RewardTransaction',
+    'Advertising/RewardTransaction', 'Advertising/PlaygamaRewardedAdProvider',
     'AudioManager/AudioManager', 'Config/ConfigData', 'GameManager/GameManager', 'UI/UIController',
     'Player/PlayerHealthController', 'Player/PlayerMovementController', 'Player/JoystickController', 'Player/DesktopInputController',
     'Player/Weapons/IDamageable', 'Player/Weapons/ShotModeController', 'Player/Weapons/Sword/SwordController',
@@ -69,6 +69,8 @@ $files = @(
     'Tools/Testing/RewardRiskTests.cs.txt'
     'Tools/Testing/DesktopInputTests.cs.txt'
     'Tools/Testing/HostLifecycleTests.cs.txt'
+    'Tools/Testing/PlaygamaRewardTests.cs.txt'
+    'Tools/Testing/PlaygamaBoundary.cs.txt'
 )
 
 # Review only the explicit inputs. Scan text for common credential and service-access patterns.
@@ -90,9 +92,10 @@ foreach ($file in $files) {
 $null = New-Item -Path $target -ItemType Directory
 foreach ($file in $files) {
     $destination = switch ($file) {
+        'Tools/Testing/PlaygamaBoundary.cs.txt' { 'Assets/PlaygamaBoundary.cs' }
         'Tools/Testing/AdBoundary.cs.txt' { 'Assets/AdBoundary.cs' }
         'Tools/Testing/SandboxIdentity.cs.txt' { 'Assets/Editor/SandboxIdentity.cs' }
-        { $_ -in 'Tools/Testing/RiskFixture.cs.txt','Tools/Testing/GameplayRiskTests.cs.txt','Tools/Testing/RewardRiskTests.cs.txt','Tools/Testing/DesktopInputTests.cs.txt','Tools/Testing/HostLifecycleTests.cs.txt' } {
+        { $_ -in 'Tools/Testing/RiskFixture.cs.txt','Tools/Testing/GameplayRiskTests.cs.txt','Tools/Testing/RewardRiskTests.cs.txt','Tools/Testing/DesktopInputTests.cs.txt','Tools/Testing/HostLifecycleTests.cs.txt','Tools/Testing/PlaygamaRewardTests.cs.txt' } {
             'Assets/Tests/PlayMode/' + [IO.Path]::GetFileNameWithoutExtension($_)
         }
         default { $file }

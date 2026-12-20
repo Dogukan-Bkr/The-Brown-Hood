@@ -1,0 +1,30 @@
+#if UNITY_EDITOR
+using System;
+
+// Copied only into the disposable test project. Never installed in the player.
+internal sealed class FakeRewardBridge : IPlaygamaRewardedBridge
+{
+    public bool Supported = true, ThrowCapability = false, ThrowShow = false, ThrowCleanup = false, ThrowAfterLoading = false;
+    public int Requests, Detaches;
+    public string Placement;
+    public Action<string, string> Listener;
+    public bool CanRequest => ThrowCapability ? throw new InvalidOperationException() : Supported;
+    public IRewardedAdProvider Create() => new PlaygamaRewardedAdProvider(this);
+    public void Show(string placement, Action<string, string> onState)
+    {
+        Requests++;
+        Placement = placement;
+        Listener = onState;
+        if (ThrowShow) throw new InvalidOperationException();
+        Emit("Loading");
+        if (ThrowAfterLoading) throw new InvalidOperationException();
+    }
+    public void Emit(string state) => Listener?.Invoke(state, Placement);
+    public void Detach()
+    {
+        Detaches++;
+        if (ThrowCleanup) throw new InvalidOperationException();
+        Listener = null;
+    }
+}
+#endif

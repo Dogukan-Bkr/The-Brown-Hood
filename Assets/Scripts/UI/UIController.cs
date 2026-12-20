@@ -51,12 +51,25 @@ public class UIController : MonoBehaviour
         InitializeShop(RewardedAdProviders.Create());
 #if UNITY_WEBGL && !UNITY_EDITOR
         // Leave the authored Android layout intact. Scale each panel only once.
+        SetOfferLabel(adCoinButton, "Ad +25 Coin");
+        SetOfferLabel(adArrowButton, "Ad +5 Arrow");
+        SetOfferLabel(adSpearButton, "Ad +3 Spear");
+        SetOfferLabel(adHealthButton, "Ad +50 HP");
         EnlargePanel(blacksmithPanel, 1.55f);
         EnlargePanel(tentPanel, 1.55f);
         EnlargePanel(pausePanel, 1.45f);
         SetTouchControlsVisible(WebGLInputVisibility.GameplayCanvas(1));
 #endif
     }
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    private static void SetOfferLabel(Button button, string text)
+    {
+        if (button == null) return;
+        var label = button.GetComponentInChildren<TMP_Text>(true);
+        if (label != null) label.text = text;
+    }
+#endif
 
     private static void EnlargePanel(GameObject panel, float factor)
     {
@@ -178,6 +191,16 @@ public class UIController : MonoBehaviour
             return;
         }
 
+        if (HostLifecycle.Active && placement == RewardedPlacement.Health)
+        {
+            var health = PlayerHealthController.instance;
+            if (health != null && health.currentHP >= health.maxHP)
+            {
+                SetAdStatus("Can zaten dolu.");
+                return;
+            }
+        }
+
         var transaction = RewardTransaction.TryBegin(this, placement);
         if (transaction == null)
         {
@@ -203,6 +226,7 @@ public class UIController : MonoBehaviour
     {
         if (outcome == RewardedAdOutcome.Earned)
         {
+            if (HostLifecycle.Active && (this == null || instance != this)) return;
             if (transaction.TryGrant()) RefreshRewardHud(placement);
             return;
         }
@@ -212,6 +236,9 @@ public class UIController : MonoBehaviour
         showingReward = null;
 
         if (outcome == RewardedAdOutcome.Unavailable) ShowAdUnavailable(RewardedAdAvailability.Unavailable);
+        else if (outcome == RewardedAdOutcome.Failed && HostLifecycle.Active &&
+            ads?.GetAvailability(placement) == RewardedAdAvailability.PresentationPending)
+            SetAdStatus("Reklam kapan\u0131\u015f\u0131 bekleniyor. Sorun s\u00fcrerse sayfay\u0131 yenileyin.");
         else if (outcome == RewardedAdOutcome.Failed) SetAdStatus("Reklam gösterilemedi. Lütfen daha sonra tekrar deneyin.");
         else SetAdStatus(null);
     }
@@ -235,7 +262,12 @@ public class UIController : MonoBehaviour
 
     private void ShowAdUnavailable(RewardedAdAvailability availability)
     {
-        Debug.LogError("Rewarded ad not ready.");
+        Debug.Log("Rewarded ad not ready.");
+        if (HostLifecycle.Active && availability == RewardedAdAvailability.TemporarilyUnavailable)
+        {
+            SetAdStatus("Reklam haz\u0131r de\u011fil. Daha sonra tekrar deneyin.");
+            return;
+        }
         SetAdStatus(availability switch
         {
             RewardedAdAvailability.Loading => "Reklam yükleniyor.",

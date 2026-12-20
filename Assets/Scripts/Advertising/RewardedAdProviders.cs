@@ -6,6 +6,8 @@ internal static class RewardedAdProviders
     {
 #if UNITY_ANDROID && !UNITY_EDITOR
         return new AdMobRewardedAdProvider();
+#elif UNITY_WEBGL && !UNITY_EDITOR
+        return new PlaygamaRewardedAdProvider(new WebPlatform.RewardedBridge());
 #else
         return new NullRewardedAdProvider();
 #endif
